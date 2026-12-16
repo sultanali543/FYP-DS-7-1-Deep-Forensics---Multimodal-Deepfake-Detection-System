@@ -16,7 +16,7 @@ Open PowerShell in this project folder and enter:
   .\.venv\Scripts\python.exe -m backend
 
 The browser should open at http://127.0.0.1:8000. Check for "Local model
-ready", choose a short MP4, and select "Start analysis". Keep PowerShell open
+ready · baseline", choose a short MP4, and select "Start analysis". Keep PowerShell open
 while using the app; press Ctrl+C to stop it. The backend deletes its
 temporary uploaded copy after analysis. Your original video stays in place.
 
@@ -37,8 +37,20 @@ PowerShell, run:
 
 Setup installs packages and the face detector. It does not train a deepfake
 model. Copy model.pt and training_summary.json from the training computer to
-data\runs\cpu_baseline\. For audio, copy model.joblib and training_summary.json
-to data\runs\audio_baseline\. Model weights and datasets are not on GitHub.
+data\runs\cpu_baseline\. To enable optional FF++ EfficientNet-B4, copy best.pt
+from Jupyter to data\runs\ffpp_b4\best.pt, then run:
+
+  .\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
+
+The backend verifies the FF++ checkpoint hash at startup and displays both
+visual models separately. Without best.pt, the baseline still works. Keep
+model weights out of GitHub. For audio, copy model.joblib and
+training_summary.json to data\runs\audio_baseline\. Datasets and weights are
+not on GitHub.
+
+To download the B4 checkpoint from JupyterLab, open
+datasets/ffpp_b4_resume_f8_e5, right-click best.pt, choose Download, and save
+it on this laptop as data\runs\ffpp_b4\best.pt inside this project folder.
 See backend\README.md for troubleshooting.
 
 OTHER COMMANDS (RUN FROM THE PROJECT FOLDER)

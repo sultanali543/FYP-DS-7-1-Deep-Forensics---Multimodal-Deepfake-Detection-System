@@ -47,6 +47,13 @@ export function validateResult(result) {
   if (!visual || visual.status !== 'complete' || !Number.isFinite(visual.score) || visual.score < 0 || visual.score > 1 || !['REAL', 'SUSPICIOUS', 'FAKE'].includes(visual.verdict)) {
     throw new Error('The analysis service returned an incomplete visual result.');
   }
+  if (result.visual_models !== undefined) {
+    const ffpp = result.visual_models?.ffpp;
+    if (!ffpp || !['complete', 'unavailable'].includes(ffpp.status)) throw new Error('The FF++ model result is invalid.');
+    if (ffpp.status === 'complete' && (!Number.isFinite(ffpp.score) || ffpp.score < 0 || ffpp.score > 1 || !['REAL', 'FAKE'].includes(ffpp.verdict))) {
+      throw new Error('The FF++ model score is invalid.');
+    }
+  }
   if (result.scope === 'multimodal' && (result.audio?.status !== 'complete' || !Number.isFinite(result.audio.score) || result.audio.score < 0 || result.audio.score > 1 || !['REAL', 'FAKE'].includes(result.audio.verdict))) {
     throw new Error('The analysis service returned an incomplete audio result.');
   }

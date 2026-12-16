@@ -27,6 +27,7 @@ def main():
         return 1
     if args.check:
         print(f"Trained model ready: {model['model_version']}")
+        print(f"FF++ EfficientNet-B4: {model.get('ffpp_model_version', 'not installed')}")
         print(f"Audio model: {model.get('audio_model_version', 'not installed')}")
         return 0
     if not (settings.frontend / "index.html").is_file():
@@ -56,6 +57,10 @@ def main():
     if not args.no_browser:
         threading.Thread(target=open_when_ready, daemon=True).start()
     print("Deep Forensics: http://127.0.0.1:8000")
+    if model.get("ffpp_ready"):
+        print(f"FF++ model ready: {model['ffpp_model_version']}")
+    else:
+        print("FF++ model not installed; the baseline remains available.")
     print("Keep this window open. Press Ctrl+C to stop; an active video may finish first.")
     try:
         server.run(sockets=[listener])

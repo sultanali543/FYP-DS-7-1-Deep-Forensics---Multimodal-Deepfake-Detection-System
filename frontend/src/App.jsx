@@ -40,7 +40,10 @@ export default function App() {
   const [reportOpen, setReportOpen] = useState(false);
   const [appError, setAppError] = useState(null);
   const [health, setHealth] = useState(null);
-  const [history, setHistory] = useState(() => { try { return readHistory(window.sessionStorage); } catch { return []; } });
+  const [history, setHistory] = useState(() => { try { return analysisService.isDemo ? readHistory(window.sessionStorage) : []; } catch { return []; } });
+  const [historyLoading, setHistoryLoading] = useState(!analysisService.isDemo);
+  const [historyError, setHistoryError] = useState(null);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [batchProgress, setBatchProgress] = useState('BATCH READY');
   const [batchResult, setBatchResult] = useState(false);
   const [incomingBatchFiles, setIncomingBatchFiles] = useState(null);
@@ -66,6 +69,25 @@ export default function App() {
     return () => { controller.abort(); clearTimeout(timer); };
   }, []);
 
+  const refreshHistory = useCallback(async (signal) => {
+    if (analysisService.isDemo) return;
+    try {
+      const records = await analysisService.getHistory({ signal });
+      if (!signal?.aborted) { setHistory(records); setHistoryError(null); }
+    } catch (error) {
+      if (!signal?.aborted) setHistoryError(error.message);
+    } finally {
+      if (!signal?.aborted) setHistoryLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (analysisService.isDemo) return;
+    const controller = new AbortController();
+    refreshHistory(controller.signal);
+    const timer = setInterval(() => refreshHistory(controller.signal), 20000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [refreshHistory]);
+
   useEffect(() => {
     if (!file) { setPreviewUrl(null); return; }
     const url = URL.createObjectURL(file);
@@ -84,10 +106,10 @@ export default function App() {
     return () => { cancelled = true; };
   }, [file]);
 
-  useEffect(() => { try { writeHistory(window.sessionStorage, history); } catch { /* The current session still works when storage is unavailable. */ } }, [history]);
+  useEffect(() => { if (analysisService.isDemo) { try { writeHistory(window.sessionStorage, history); } catch { /* The current session still works when storage is unavailable. */ } } }, [history]);
   useEffect(() => () => { startController.current?.abort(); reportController.current?.abort(); }, []);
   useEffect(() => {
-    document.title = `${view === 'overview' ? 'Command overview' : view === 'batch' ? 'Batch workstation' : view === 'results' ? 'Analysis results' : view === 'history' ? 'Recent sessions' : view === 'processing' ? 'Processing' : 'New analysis'} · Deep Forensics`;
+    document.title = `${view === 'overview' ? 'Dashboard' : view === 'batch' ? 'Batch workstation' : view === 'results' ? 'Analysis results' : view === 'history' ? 'Video sessions' : view === 'processing' ? 'Processing' : 'New analysis'} · Deep Forensics`;
     window.scrollTo(0, 0);
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [view]);
@@ -101,7 +123,10 @@ export default function App() {
       const record = { ...data, source: data.source || active.source, created_at: data.created_at || active.created_at };
       setResult(record);
       setBatchResult(false);
-      setHistory((old) => [record, ...old.filter((entry) => entry.id !== record.id)].slice(0, 20));
+      setHistory((old) => {
+        const updated = [record, ...old.filter((entry) => entry.id !== record.id)];
+        return analysisService.isDemo ? updated.slice(0, 20) : updated;
+      });
       setActive(null); setView('results');
     }
     async function poll() {
@@ -152,7 +177,8 @@ export default function App() {
     finally { if (startController.current === controller) { setSubmitting(false); startController.current = null; } }
   }
 
-  function navigate(nextView) {
+  function navigate(nextView, query = '') {
+    if (nextView === 'history') setHistoryQuery(query);
     if (nextView === 'upload') resetUpload();
     else { setAppError(null); setView(nextView); }
   }
@@ -178,14 +204,14 @@ export default function App() {
   return <>
     <AppLayout {...{ view, isDemo, busy, health, batchProgress }} historyCount={history.length} onNavigate={navigate} onHelp={() => setHelpOpen(true)}>
       {appError && <div className="app-error"><Notice tone="danger" icon="warning">{appError}</Notice><button className="text-button" onClick={() => setAppError(null)}>Dismiss</button></div>}
-      {view === 'overview' && <OverviewPage {...{ isDemo, health }} onEnter={() => navigate('batch')} onPreset={(choice) => { if (isDemo) setScenario(choice); navigate('upload'); }} />}
+      {view === 'overview' && <OverviewPage {...{ isDemo, health, historyLoading, historyError }} records={history} onRefresh={() => { setHistoryLoading(true); refreshHistory(); }} onEnter={() => navigate('batch')} onSingle={() => navigate('upload')} onHistory={(query) => navigate('history', query)} onOpen={(record) => { setResult(record); setBatchResult(false); setPreviewAnalysisId(null); setView('results'); }} />}
       {view === 'upload' && <UploadPage {...{ isDemo, health, scenario, setScenario, file, source, ready, submitting, fingerprint }} url={previewUrl} error={fileError} onSelect={selectFile} onBatch={() => navigate('batch')} onBatchSelect={(files) => { setIncomingBatchFiles(files); navigate('batch'); }} onReady={(metadata) => { if (fileRef.current !== file) return; const error = isDemo ? null : validateLiveMetadata(metadata); setSource(metadata); setReady(!error); setFileError(error); }} onInvalid={invalidatePreview} onRemove={() => { setFile(null); setSource(null); setReady(false); setFileError(null); }} onStart={() => startAnalysis(false)} onExample={() => startAnalysis(true)} />}
-      <div style={{ display: view === 'batch' ? 'block' : 'none' }}><BatchPage {...{ isDemo, health }} incomingFiles={incomingBatchFiles} onIncomingHandled={() => setIncomingBatchFiles(null)} onSingle={() => navigate('upload')} onProgress={setBatchProgress} onRecord={(record) => setHistory((old) => [record, ...old.filter((entry) => entry.id !== record.id)].slice(0, 20))} onOpen={(record) => { setResult(record); setBatchResult(true); setPreviewAnalysisId(null); setView('results'); }} onExport={(records) => saveDownload(new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' }), 'deep-forensics-batch-results.json')} /></div>
+      <div style={{ display: view === 'batch' ? 'block' : 'none' }}><BatchPage {...{ isDemo, health }} incomingFiles={incomingBatchFiles} onIncomingHandled={() => setIncomingBatchFiles(null)} onSingle={() => navigate('upload')} onProgress={setBatchProgress} onRecord={(record) => setHistory((old) => { const updated = [record, ...old.filter((entry) => entry.id !== record.id)]; return isDemo ? updated.slice(0, 20) : updated; })} onOpen={(record) => { setResult(record); setBatchResult(true); setPreviewAnalysisId(null); setView('results'); }} onExport={(records) => saveDownload(new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' }), 'deep-forensics-batch-results.json')} /></div>
       {view === 'processing' && active && <ProcessingPage {...{ active, progress, isDemo, health }} onLeave={() => { setActive(null); setProgress(null); setView('upload'); }} />}
       {view === 'processing' && active && <ProcessingStreams isDemo={isDemo} audioReady={!isDemo && health?.audio_ready === true} />}
       {view === 'results' && result && <ResultsPage {...{ result, downloading }} previewUrl={previewAnalysisId === result.id ? previewUrl : null} onNew={batchResult ? () => setView('batch') : resetUpload} onRetry={retryAnalysis} onReport={() => setReportOpen(true)} onJson={() => saveDownload(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }), `${result.id}-result.json`)} onBackendReport={downloadBackendReport} />}
       {view === 'results' && result && <EvidenceInspector result={result} />}
-      {view === 'history' && <HistoryPage records={history} onOpen={(record) => { setResult(record); setAppError(null); setView('results'); }} onClear={() => setHistory([])} onNew={resetUpload} />}
+      {view === 'history' && <HistoryPage key={historyQuery} records={history} initialQuery={historyQuery} isDemo={isDemo} historyLoading={historyLoading} historyError={historyError} onRefresh={() => { setHistoryLoading(true); refreshHistory(); }} onOpen={(record) => { setResult(record); setBatchResult(false); setPreviewAnalysisId(null); setAppError(null); setView('results'); }} onClear={() => setHistory([])} onNew={resetUpload} />}
     </AppLayout>
     {helpOpen && <Modal title="About this workspace" onClose={() => setHelpOpen(false)} footer={<Button onClick={() => setHelpOpen(false)}>Back to workspace</Button>}><WorkflowGuide isDemo={isDemo} audioReady={health?.audio_ready === true} /></Modal>}
     {reportOpen && result && <Modal title={result.mode === 'demo' ? 'Sample dossier preview' : 'Unsigned audit summary'} onClose={() => setReportOpen(false)} footer={<><Button variant="secondary" onClick={() => setReportOpen(false)}>Close</Button><Button icon="print" onClick={() => window.print()}>Print / Save PDF</Button></>}><ReportView result={result} /></Modal>}

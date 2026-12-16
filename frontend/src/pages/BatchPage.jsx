@@ -47,12 +47,13 @@ export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHan
     const items = rows.filter((row) => row.status === 'ready');
     if (!items.length) return;
     const abort = new AbortController();
+    const batchId = `BATCH-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     controller.current = abort;
     setRunning(true);
     setMessage('');
     try {
       await runBatch(items, {
-        service: analysisService, scenario, signal: abort.signal,
+        service: analysisService, scenario, batchId, signal: abort.signal,
         onUpdate: (id, patch) => setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row)),
         onResult: onRecord,
       });

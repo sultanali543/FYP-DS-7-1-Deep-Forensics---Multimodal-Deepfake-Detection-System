@@ -16,6 +16,7 @@ class Settings:
     audio_run: Path = field(default_factory=lambda: selected_audio_run(ROOT))
     assets: Path = ROOT / "data/assets"
     temporary: Path = ROOT / "data/backend/temporary"
+    history_db: Path | None = None
     frontend: Path = ROOT / "frontend/dist-live"
     max_bytes: int = 50 * 1024 * 1024
     max_active: int = 3

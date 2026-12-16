@@ -29,7 +29,9 @@ React upload page
     -> ml.predict_ffpp.predict_video_ffpp using the optional FF++ checkpoint
     -> audio.predict.predict_video_audio using the saved audio checkpoint, when present
     -> delete the backend's video copy
+    -> save result metadata and batch ID in local SQLite
     -> GET /api/analyses/{id} returns the actual result
+    -> GET /api/history restores dashboard results after restart
     -> React displays the result and offers JSON/print export
 ```
 
@@ -40,7 +42,7 @@ React upload page
 - **FF++ EfficientNet-B4:** optional CPU inference on 8 full frames resized to 300 pixels. It uses the sampling and normalization from its FaceForensics++ training experiment. It is separate from the face-crop baseline, can be slow on a laptop CPU, and has not been evaluated on bank KYC clips.
 - **A Python subprocess per video:** isolates decoding and prediction, with a 300-second timeout. Only one worker runs inference at a time, limiting memory use on this CPU laptop. This adds model-loading time to each request.
 
-No database, cloud upload, GPU, Docker, account login, or paid service is required. This is a single-user local prototype, not a public deployment.
+SQLite is included with Python and stores only result summaries on this workstation. No cloud upload, GPU, Docker, account login, or paid service is required. This is a single-user local prototype, not a public deployment.
 
 ## Limits and interpretation
 
@@ -56,7 +58,7 @@ Audio detection is available when its trained local artifact is present. A missi
 
 The server assigns a random job ID and stores its temporary upload below `data/backend/temporary/server-.../DF-.../video.mp4`. The supplied filename is only display metadata, never a storage path. Normal completion, insufficient evidence, prediction failure, rejection, and timeout all clean up the owned job directory. Results become visible only after cleanup is attempted, and `upload_deleted` reports whether it succeeded. A cleanup failure is shown explicitly in the UI.
 
-The selected original video on your computer is never deleted. The browser may retain its preview while the page is open. Up to 100 completed results remain in server memory until restart; the last 20 viewed results remain in this tab's session storage. Export JSON if you need a lasting result. Closing/restarting the backend loses job lookup history. Leaving the processing screen stops polling, but the server completes and cleans up its job.
+The selected original video on your computer is never deleted. The browser may retain its preview while the page is open. Result summaries are saved in the ignored local file `data/backend/analysis_history.sqlite3` and restored to the dashboard after a backend/browser restart. The archive stores filenames, sizes, duration, status, model findings, scores, thresholds, and batch IDs, but no uploaded videos or inline evidence images. Up to 100 completed jobs remain in server memory for direct job lookup; older results are still available in the dashboard register. Export JSON if you need a portable copy. Leaving the processing screen stops polling, but the server completes and cleans up its job. This database has no accounts, signing, or protected audit trail; keep it on a trusted workstation.
 
 A forced process kill or power loss can leave a temporary directory behind. After stopping the app, check `data/backend/temporary/` if this happens. The server deliberately does not recursively delete other server instances' directories. None of the videos, temporary files, checkpoints, or generated builds are committed to Git.
 
@@ -66,6 +68,7 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | --- | --- |
 | `backend/app.py` | Upload validation, readiness, CORS, API routes, frontend hosting |
 | `backend/jobs.py` | Bounded queue, one CPU worker, timeout, cleanup, result storage |
+| `backend/history.py` | Local SQLite metadata archive for dashboard and batch history |
 | `backend/worker.py` | Decoded-video checks and calling the existing predictor |
 | `backend/config.py` | Local paths and resource limits |
 | `backend/__main__.py` | Startup checks, local port, browser opening |
@@ -78,8 +81,9 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/health` | Ready state, model version, limits, retention policy |
-| `POST /api/analyses` | Multipart field `file`; HTTP 202 with job ID |
+| `POST /api/analyses` | Multipart `file` and optional `batch_id`; HTTP 202 with job ID |
 | `GET /api/analyses/{id}` | Queued/running/complete/failed/insufficient_evidence result |
+| `GET /api/history` | Saved result summaries, newest first |
 | `GET /docs` | FastAPI's local API documentation |
 
 There is no server PDF endpoint; `report_available` is false. The existing browser print/JSON exports work with real results. Stages in live mode are `queued` and `analyzing`; the latter includes decoding, face extraction, and inference rather than simulated timed steps.

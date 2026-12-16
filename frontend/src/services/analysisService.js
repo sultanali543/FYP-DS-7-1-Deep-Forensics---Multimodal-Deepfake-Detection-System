@@ -16,7 +16,9 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
     if (!response.ok) {
       let message = `The server could not complete the request (${response.status}).`;
       try { const payload = await response.json(); if (typeof payload.detail === 'string') message = payload.detail; } catch { /* Keep the readable status message. */ }
-      throw new Error(message);
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
     }
     return response;
   }
@@ -29,17 +31,26 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
       if (health.service !== 'deep-forensics' || typeof health.ready !== 'boolean') throw new Error('This server is not the Deep Forensics backend.');
       return health;
     },
-    async createAnalysis(file, { scenario = 'fake', source, signal } = {}) {
+    async getHistory({ signal } = {}) {
+      if (useMocks) return [];
+      const response = await request(`${api}/api/history`, { signal });
+      const data = await response.json();
+      if (!Array.isArray(data.records)) throw new Error('The server returned invalid dashboard history.');
+      return data.records.map((record) => validateResult({ ...record, mode: 'live' }))
+        .filter((record) => record.source && typeof record.source.name === 'string');
+    },
+    async createAnalysis(file, { scenario = 'fake', source, batchId, signal } = {}) {
       signal?.throwIfAborted();
       if (useMocks) {
         if (!SCENARIOS.some((item) => item.id === scenario)) throw new Error('Choose a valid demonstration scenario.');
         const id = `DF-${globalThis.crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-        jobs.set(id, { id, scenario, source, started: now(), created_at: new Date(now()).toISOString() });
+        jobs.set(id, { id, scenario, source, batchId, started: now(), created_at: new Date(now()).toISOString() });
         return { id, status: 'queued' };
       }
       if (!file) throw new Error('Select a video before starting a live analysis.');
       const body = new FormData();
       body.append('file', file);
+      if (batchId) body.append('batch_id', batchId);
       const response = await request(`${api}/api/analyses`, { method: 'POST', body, signal });
       const result = await response.json();
       if (typeof result.id !== 'string' || !result.id) throw new Error('The server did not return an analysis ID.');
@@ -51,7 +62,7 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
         const job = jobs.get(id);
         if (!job) throw new Error('This demonstration session is no longer available. Start another analysis.');
         const index = Math.floor(Math.max(0, now() - job.started) / stageDuration);
-        if ((job.scenario === 'failure' && index >= 3) || index >= STAGES.length) return makeMockResult(job);
+        if ((job.scenario === 'failure' && index >= 3) || index >= STAGES.length) return { ...makeMockResult(job), batch_id: job.batchId || null };
         return { id, mode: 'demo', scope: 'visual_only', status: index === 0 ? 'queued' : 'running', stage: STAGES[Math.min(index, STAGES.length - 1)].id };
       }
       const response = await request(jobPath(id), { signal });

@@ -1,6 +1,7 @@
 """Local-only FastAPI application. Run with one Uvicorn worker."""
 from contextlib import asynccontextmanager
 import json
+import re
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -110,7 +111,11 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
         return {"service": "deep-forensics", "mode": "live", "scope": "multimodal" if state.get("audio_ready") else "visual_only",
                 "status": "ready" if state["ready"] else "unavailable", **state,
                 "max_upload_bytes": settings.max_bytes, "max_video_seconds": 60,
-                "retention": "Uploaded copies are deleted after analysis. Results are kept in memory."}
+                "retention": "Uploaded copies are deleted after analysis. Result summaries are saved in a local SQLite database."}
+
+    @app.get("/api/history")
+    def history(request: Request):
+        return {"records": request.app.state.jobs.history.all()}
 
     @app.post("/api/analyses", status_code=202)
     async def upload(request: Request):
@@ -122,10 +127,15 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
         directory = None
         submitted = False
         try:
-            async with request.form(max_files=1, max_fields=0, max_part_size=1024) as form:
+            async with request.form(max_files=1, max_fields=1, max_part_size=1024) as form:
                 file = form.get("file")
-                if len(form) != 1 or not isinstance(file, UploadFile):
+                if len(form) != len(set(form.keys())) or any(key not in {"file", "batch_id"} for key in form.keys()):
+                    raise HTTPException(400, "Upload one MP4 with an optional batch identifier.")
+                if not isinstance(file, UploadFile) or set(form.keys()) not in ({"file"}, {"file", "batch_id"}):
                     raise HTTPException(422, "Upload one MP4 using the file field.")
+                batch_id = form.get("batch_id")
+                if batch_id is not None and (not isinstance(batch_id, str) or not re.fullmatch(r"BATCH-[a-f0-9]{12}", batch_id)):
+                    raise HTTPException(422, "Invalid batch identifier.")
                 name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
                 name = "".join(c for c in name if c.isprintable())[-180:]
                 if not name.lower().endswith(".mp4") or file.content_type not in {None, "", "video/mp4", "application/mp4", "application/octet-stream"}:
@@ -146,7 +156,7 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
                     raise HTTPException(400, "This video is empty. Choose another MP4.")
                 if len(header) < 12 or header[4:8] != b"ftyp":
                     raise HTTPException(415, "The file contents are not a supported MP4. Renaming a file is not enough.")
-            jobs.submit(identifier, directory, {"kind": "upload", "name": name, "size": size, "duration": None})
+            jobs.submit(identifier, directory, {"kind": "upload", "name": name, "size": size, "duration": None}, batch_id=batch_id)
             submitted = True
             return {"id": identifier, "status": "queued"}
         except StarletteHTTPException as error:

@@ -164,6 +164,33 @@ def test_readiness_cors_host_unknown_jobs_and_restart(settings):
         assert upload(client).status_code == 503
 
 
+def test_batch_results_are_saved_without_videos_and_survive_restart(settings):
+    batch_id = "BATCH-abcdef012345"
+    with TestClient(create_app(settings, runner=prediction, readiness=ready)) as client:
+        first = client.post("/api/analyses", files={"file": ("first.mp4", MP4_HEADER, "video/mp4")},
+                            data={"batch_id": batch_id})
+        second = client.post("/api/analyses", files={"file": ("second.mp4", MP4_HEADER, "video/mp4")},
+                             data={"batch_id": batch_id})
+        for response in (first, second):
+            assert response.status_code == 202
+            assert terminal(client, response.json()["id"])["batch_id"] == batch_id
+        assert len(client.get("/api/history").json()["records"]) == 2
+    with TestClient(create_app(settings, runner=prediction, readiness=ready)) as client:
+        records = client.get("/api/history").json()["records"]
+        assert {item["source"]["name"] for item in records} == {"first.mp4", "second.mp4"}
+        assert all(item["visual"]["verdict"] == "FAKE" and item["upload_deleted"] for item in records)
+        assert all(item["batch_id"] == batch_id and item["evidence"] == [] for item in records)
+    assert MP4_HEADER not in (settings.temporary.parent / "analysis_history.sqlite3").read_bytes()
+
+
+def test_invalid_batch_identifier_is_rejected(settings):
+    with TestClient(create_app(settings, runner=prediction, readiness=ready)) as client:
+        response = client.post("/api/analyses", files={"file": ("clip.mp4", MP4_HEADER, "video/mp4")},
+                               data={"batch_id": "../../other"})
+        assert response.status_code == 422
+        assert client.get("/api/history").json()["records"] == []
+
+
 def test_readiness_checks_checkpoint_and_detector_hashes(tmp_path):
     run, assets = tmp_path / "run", tmp_path / "assets"
     run.mkdir(); assets.mkdir()
@@ -219,3 +246,4 @@ def test_result_history_is_bounded(tmp_path):
             terminal(client, identifier)
         assert client.get(f"/api/analyses/{identifiers[0]}").status_code == 404
         assert client.get(f"/api/analyses/{identifiers[-1]}").status_code == 200
+        assert {item["id"] for item in client.get("/api/history").json()["records"]} == set(identifiers)

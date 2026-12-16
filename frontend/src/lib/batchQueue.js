@@ -10,7 +10,7 @@ function wait(ms, signal) {
   });
 }
 
-export async function runBatch(items, { service, scenario, onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000 }) {
+export async function runBatch(items, { service, scenario, batchId, onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000 }) {
   let next = 0;
   const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
     while (next < items.length && !signal?.aborted) {
@@ -22,7 +22,7 @@ export async function runBatch(items, { service, scenario, onUpdate, onResult, s
         let created;
         const queueDeadline = Date.now() + 180000;
         while (!created) {
-          try { created = await service.createAnalysis(item.file, { scenario, source, signal }); break; }
+          try { created = await service.createAnalysis(item.file, { scenario, source, batchId, signal }); break; }
           catch (error) {
             if (error.status !== 429 || Date.now() >= queueDeadline) throw error;
             onUpdate(item.id, { status: 'waiting', error: 'Backend queue full; waiting for a free slot.' });
@@ -35,7 +35,7 @@ export async function runBatch(items, { service, scenario, onUpdate, onResult, s
         while (!signal?.aborted) {
           const data = await service.getAnalysis(jobId, { signal });
           if (terminal.has(data.status)) {
-            const result = { ...data, source: data.source || source, created_at: data.created_at || new Date().toISOString() };
+            const result = { ...data, batch_id: data.batch_id || batchId || null, source: data.source || source, created_at: data.created_at || new Date().toISOString() };
             onUpdate(item.id, { status: data.status, result });
             onResult(result);
             break;

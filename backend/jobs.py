@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
+import sqlite3
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import time
 import uuid
 
 from .config import ROOT
+from .history import AnalysisHistory
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,7 @@ def run_prediction(video, directory, settings):
 class Jobs:
     def __init__(self, settings, runner=run_prediction):
         self.settings, self.runner = settings, runner
+        self.history = AnalysisHistory(settings.history_db or settings.temporary.parent / "analysis_history.sqlite3")
         settings.temporary.mkdir(parents=True, exist_ok=True)
         # Each server owns only its directory. Never clear another process's files.
         self.directory = Path(tempfile.mkdtemp(prefix="server-", dir=settings.temporary)).resolve()
@@ -61,7 +64,7 @@ class Jobs:
             raise ValueError("Refusing cleanup outside this server's upload directory.")
         shutil.rmtree(directory)
 
-    def submit(self, identifier, directory, source):
+    def submit(self, identifier, directory, source, batch_id=None):
         with self.lock:
             self.records[identifier] = {
                 "id": identifier, "mode": "live", "scope": "visual_only",
@@ -70,6 +73,7 @@ class Jobs:
                 "audio": {"status": "not_implemented", "score": None},
                 "evidence": [], "sha256": None, "report_available": False,
                 "upload_deleted": False,
+                "batch_id": batch_id,
             }
         self.pool.submit(self._analyze, identifier, directory)
 
@@ -103,6 +107,11 @@ class Jobs:
                           elapsed_seconds=round(time.monotonic() - started, 2))
             if not deleted:
                 record["cleanup_warning"] = "The uploaded copy could not be deleted. Close the app and check data/backend/temporary."
+            try:
+                self.history.save(record)
+            except (OSError, sqlite3.Error, TypeError, ValueError):
+                logger.exception("Could not archive analysis %s", identifier)
+                record["history_warning"] = "This result was not saved to the local dashboard database. Export its JSON now."
             terminal = [key for key, value in self.records.items() if value["status"] not in {"queued", "running"}]
             for key in terminal[:-self.settings.max_history]:
                 del self.records[key]

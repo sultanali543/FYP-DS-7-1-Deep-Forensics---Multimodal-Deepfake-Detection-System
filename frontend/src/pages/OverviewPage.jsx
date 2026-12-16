@@ -1,46 +1,38 @@
-import { useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { Button } from '../components/UI.jsx';
+import SessionTable from '../components/SessionTable.jsx';
+import { batchSummaries, recentActivity, sessionMetrics } from '../lib/dashboard.js';
+import { formatDate } from '../lib/utils.js';
 
-const modules = [
-  { index: '01', title: 'Visual forensics', detail: 'Face-frame screening in the connected app when the visual model is ready.', icon: 'scan', state: 'CONNECTED MODE' },
-  { index: '02', title: 'Acoustic forensics', detail: 'Speech spoof screening when the audio model and a usable track are available.', icon: 'audio', state: 'WHEN INSTALLED' },
-  { index: '03', title: 'Decision fusion', detail: 'Paired-data calibration and three-way verdicts are planned.', icon: 'grid', state: 'RESEARCH STAGE' },
-  { index: '04', title: 'Evidence record', detail: 'JSON export and an unsigned printable summary are available.', icon: 'file', state: 'PARTIAL' },
-];
+const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
-const presets = [
-  { id: 'real', number: '01', label: 'Authentic KYC session', note: 'Sample low visual signal' },
-  { id: 'fake', number: '02', label: 'Face-swap attack', note: 'Sample high visual signal' },
-  { id: 'suspicious', number: '03', label: 'Cloned voice mismatch', note: 'Concept preview; no paired audio result' },
-];
+export default function OverviewPage({ isDemo, health, records, historyLoading, historyError, onRefresh, onEnter, onSingle, onHistory, onOpen }) {
+  const metrics = sessionMetrics(records);
+  const batches = batchSummaries(records);
+  const activity = recentActivity(records);
+  const peak = Math.max(1, ...activity.map((day) => day.total));
+  const share = metrics.total ? Math.round(metrics.fake / metrics.total * 100) : 0;
+  const cards = [
+    { label: 'Videos analyzed', value: metrics.total, icon: 'video', detail: isDemo ? 'Sample records in this tab' : 'Saved on this workstation', tone: 'neutral' },
+    { label: 'Visual real signal', value: metrics.real, icon: 'shield', detail: 'Low visual manipulation signal', tone: 'real' },
+    { label: 'Visual fake signal', value: metrics.fake, icon: 'warning', detail: 'Flagged by the visual model', tone: 'fake' },
+    { label: 'Needs review', value: metrics.review + metrics.disagreements, icon: 'scan', detail: metrics.disagreements ? `${metrics.disagreements} cross-modal disagreement${metrics.disagreements === 1 ? '' : 's'}` : 'Borderline or incomplete results', tone: 'review' },
+  ];
 
-export default function OverviewPage({ isDemo, health, onEnter, onPreset }) {
-  const [pointer, setPointer] = useState({ x: 50, y: 50 });
-  return <div className="command-overview">
-    <section className="command-hero" onPointerMove={(event) => {
-      const bounds = event.currentTarget.getBoundingClientRect();
-      setPointer({ x: Math.round((event.clientX - bounds.left) / bounds.width * 100), y: Math.round((event.clientY - bounds.top) / bounds.height * 100) });
-    }} style={{ '--pointer-x': `${pointer.x}%`, '--pointer-y': `${pointer.y}%` }}>
-      <div className="hero-grid" aria-hidden="true" />
-      <div className="hero-orb hero-orb-one" aria-hidden="true" />
-      <div className="hero-orb hero-orb-two" aria-hidden="true" />
-      <div className="hero-content">
-        <span className="command-kicker"><span className="kicker-line" /> DEEP FORENSICS / INTELLIGENCE WORKSPACE</span>
-        <h1>See beyond<br /><span>the surface.</span></h1>
-        <p className="hero-lead">Multimodal deepfake screening for recorded Video-KYC sessions. Separate visual and acoustic findings, presented with clear evidence scope.</p>
-        <div className="hero-actions"><Button onClick={onEnter} icon="video">Start batch verification · up to 10 videos</Button><span className="hero-mode">{isDemo ? 'DEMONSTRATION MODE' : health?.ready ? 'LOCAL MODELS READY' : 'LOCAL MODELS UNAVAILABLE'}</span></div>
-        <div className="hero-proof"><div><strong>02</strong><span>MODEL CHANNELS</span></div><div><strong>01</strong><span>LOCAL WORKSTATION</span></div><div><strong>00</strong><span>CLOUD UPLOADS</span></div></div>
-      </div>
-      <div className="hero-console" aria-label="Analysis pipeline illustration">
-        <div className="console-top"><span><span className="console-live-dot" /> SYSTEM ARCHITECTURE</span><span className="mono">DF / 001</span></div>
-        <div className="console-video"><div className="console-scanline" /><span className="console-corner top-left"/><span className="console-corner top-right"/><span className="console-corner bottom-left"/><span className="console-corner bottom-right"/><Icon name="scan" size={78} /><span className="console-center-label">VISUAL STREAM</span></div>
-        <div className="console-streams"><span><Icon name="scan" size={17} /> FACE FRAMES <b>→</b> VISUAL SCORE</span><span><Icon name="audio" size={17} /> AUDIO TRACK <b>→</b> SPOOF SCORE</span></div>
-        <p>Illustrative workflow · live results appear after an actual upload.</p>
-      </div>
-    </section>
-    <section className="overview-strip" aria-label="Current capabilities"><span><Icon name="lock" size={16} />LOCAL PROCESSING</span><span><Icon name="shield" size={16} />TEMPORARY UPLOAD CLEANUP</span><span><Icon name="file" size={16} />EXPORTABLE SUMMARY</span><span><Icon name="warning" size={16} />RESEARCH PROTOTYPE</span></section>
-    <section className="overview-section"><div className="overview-section-head"><div><span className="command-kicker">WORKFLOW / 01</span><h2>Up to ten videos. Two signals each.</h2><p>Run a batch in the connected app, or explore clearly labeled sample states in demo mode.</p></div><Button variant="secondary" onClick={onEnter} icon="arrow">Open batch upload</Button></div><div className="preset-grid">{presets.map((item) => <button key={item.id} className="preset-card" onClick={() => onPreset(item.id)}><span className="preset-number">{item.number} / {isDemo ? 'DEMO PRESET' : 'RESEARCH SCENARIO'}</span><span className="preset-icon"><Icon name={item.id === 'real' ? 'shield' : item.id === 'fake' ? 'scan' : 'audio'} size={27} /></span><strong>{item.label}</strong><small>{item.note}</small><span className="preset-action">{isDemo ? 'OPEN SAMPLE SETUP' : 'OPEN WORKSTATION'} <Icon name="arrow" size={16} /></span></button>)}</div></section>
-    <section className="overview-section"><div className="overview-section-head"><div><span className="command-kicker">PLATFORM / 02</span><h2>Designed for careful review.</h2><p>Current capabilities and planned research modules stay visibly distinct.</p></div></div><div className="architecture-grid">{modules.map((item) => <article className="architecture-card" key={item.index}><div className="architecture-top"><span>{item.index} / MODULE</span><Icon name={item.icon} size={21} /></div><h3>{item.title}</h3><p>{item.detail}</p><span className="architecture-state">{item.state}</span></article>)}</div></section>
+  return <div className="dashboard-page">
+    <div className="dashboard-intro"><div><span className="dashboard-eyebrow"><span /> WORKSPACE OVERVIEW</span><h1>Verification dashboard</h1><p>Monitor analyzed videos and review each model finding in one place.</p></div><div className="dashboard-intro-actions"><span className={`dashboard-mode ${!isDemo && health?.ready ? 'online' : ''}`}><span />{isDemo ? 'Demo preview' : health?.ready ? 'Local models ready' : 'Models unavailable'}</span><Button onClick={onEnter} icon="plus">New batch analysis</Button></div></div>
+    {!isDemo && historyLoading && <div className="dashboard-data-state" role="status">Loading saved results…</div>}
+    {!isDemo && historyError && <div className="dashboard-data-state error" role="alert">Saved results could not be loaded: {historyError} <button onClick={onRefresh}>Retry</button></div>}
+
+    <section className="dashboard-stats" aria-label="Analysis summary">{cards.map((card) => <article className={`dashboard-stat stat-${card.tone}`} key={card.label}><div className="stat-top"><span>{card.label}</span><span className="stat-icon"><Icon name={card.icon} size={19} /></span></div><strong>{String(card.value).padStart(2, '0')}</strong><p>{card.detail}</p></article>)}</section>
+
+    <div className="dashboard-insights"><section className="dashboard-panel activity-panel"><div className="panel-heading"><div><span className="panel-eyebrow">ACTIVITY</span><h2>Analysis volume</h2><p>Videos processed over the last seven days</p></div><span className="panel-period">Last 7 days</span></div><div className="activity-chart" role="img" aria-label={`Seven-day analysis volume: ${activity.map((day) => `${dayFormat.format(day.date)} ${day.total}`).join(', ')}`}><div className="chart-grid"><span>{peak}</span><span>{Math.ceil(peak / 2)}</span><span>0</span></div><div className="chart-bars">{activity.map((day) => <div className="chart-column" key={day.date.toISOString()}><div className="chart-track"><span className="chart-bar" style={{ height: `${day.total ? Math.max(9, day.total / peak * 100) : 0}%` }}><span className="chart-bar-fake" style={{ height: `${day.total ? day.fake / day.total * 100 : 0}%` }} /></span></div><small>{dayFormat.format(day.date)}</small></div>)}</div></div><div className="chart-legend"><span><i className="legend-total" />Analyzed</span><span><i className="legend-fake" />Visual fake signal</span></div></section>
+      <section className="dashboard-panel coverage-panel"><div className="panel-heading"><div><span className="panel-eyebrow">FINDINGS</span><h2>Signal breakdown</h2><p>Visual labels across saved results</p></div></div><div className="coverage-content"><div className={`coverage-ring ${metrics.total ? '' : 'coverage-empty'}`} style={{ '--real-share': `${metrics.total ? metrics.real / metrics.total * 100 : 0}%`, '--fake-share': `${metrics.total ? (metrics.real + metrics.fake) / metrics.total * 100 : 0}%` }}><div><strong>{metrics.total}</strong><small>VIDEOS</small></div></div><div className="coverage-list"><div><span><i className="dot-real" />Real signal</span><strong>{metrics.real}</strong></div><div><span><i className="dot-fake" />Fake signal</span><strong>{metrics.fake}</strong></div><div><span><i className="dot-review" />Other / incomplete</span><strong>{metrics.review}</strong></div></div></div><div className="coverage-footer"><span>Audio analyzed <strong>{metrics.audio} / {metrics.total}</strong></span><span>Visual fake share <strong>{share}%</strong></span></div></section></div>
+
+    <section className="dashboard-panel batches-panel"><div className="panel-heading recent-heading"><div><span className="panel-eyebrow">BATCH RUNS</span><h2>Recent batches</h2><p>Every batch keeps its individual video findings.</p></div></div>{batches.length ? <div className="batch-summary-list">{batches.slice(0, 4).map((batch) => <button key={batch.id} className="batch-summary" onClick={() => onHistory(batch.id)}><span className="batch-summary-icon"><Icon name="video" size={18} /></span><span className="batch-summary-name"><strong>Batch {batch.id.slice(-6).toUpperCase()}</strong><small>{formatDate(batch.created_at)} · {batch.metrics.total} video{batch.metrics.total === 1 ? '' : 's'}</small></span><span className="batch-summary-counts"><span className="count-real">{batch.metrics.real} real signal</span><span className="count-fake">{batch.metrics.fake} fake signal</span><span className="count-review">{batch.metrics.review} other</span></span><Icon name="arrow" size={17} /></button>)}</div> : <div className="batch-summary-empty">No batch has been analyzed yet. Start a batch of up to 10 videos to see it here.</div>}</section>
+
+    <section className="dashboard-panel recent-panel"><div className="panel-heading recent-heading"><div><span className="panel-eyebrow">RECENT EVIDENCE</span><h2>Video analysis records</h2><p>Visual and audio labels are separate model signals.</p></div><button className="panel-link" onClick={() => onHistory()}>View all sessions <Icon name="arrow" size={17} /></button></div><SessionTable records={records} onOpen={onOpen} onNew={onEnter} isDemo={isDemo} compact /></section>
+
+    <div className="dashboard-bottom"><div className="dashboard-note"><Icon name="info" size={20} /><p><strong>Research prototype.</strong> Scores can be wrong and do not verify identity. There is no calibrated combined verdict. Uploaded video copies are deleted after analysis. {isDemo ? 'Sample summaries stay in this browser tab.' : 'Result summaries are stored locally without video files.'}</p></div><button className="dashboard-single" onClick={onSingle}><span><Icon name="scan" size={19} /></span><span>Analyze one video<small>Open the single-video workstation</small></span><Icon name="arrow" size={18} /></button></div>
   </div>;
 }

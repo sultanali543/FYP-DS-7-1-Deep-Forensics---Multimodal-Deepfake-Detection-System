@@ -111,6 +111,22 @@ test('live requests upload FormData and validate the returned analysis', async (
   assert.equal(result.mode, 'live');
 });
 
+test('live batch upload sends its group ID and reads persisted summaries', async () => {
+  const record = { id: 'saved', mode: 'live', scope: 'visual_only', status: 'complete',
+    source: { name: 'saved.mp4' }, visual: { status: 'complete', score: .8, verdict: 'FAKE' },
+    audio: { status: 'unavailable' } };
+  const service = createAnalysisService({ useMocks: false, baseUrl: '/', fetcher: async (url, options) => {
+    if (options?.method === 'POST') {
+      assert.equal(options.body.get('batch_id'), 'BATCH-abcdef012345');
+      return Response.json({ id: 'saved', status: 'queued' });
+    }
+    assert.equal(url, '/api/history');
+    return Response.json({ records: [record] });
+  } });
+  await service.createAnalysis(new Blob(['video']), { source, batchId: 'BATCH-abcdef012345' });
+  assert.deepEqual(await service.getHistory(), [record]);
+});
+
 test('malformed completed API results are rejected instead of showing a safe verdict', async () => {
   const service = createAnalysisService({ useMocks: false, fetcher: async () => Response.json({ id: 'broken', scope: 'visual_only', status: 'complete', visual: { status: 'complete', score: 0, verdict: 'APPROVED' } }) });
   await assert.rejects(service.getAnalysis('broken'), /incomplete visual result/);

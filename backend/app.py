@@ -30,6 +30,17 @@ def model_readiness(settings):
             raise ValueError("Checkpoint checksum mismatch")
         if file_sha256(detector) != provenance["sha256"]:
             raise ValueError("Detector checksum mismatch")
+        ffpp = {"ffpp_ready": False, "ffpp_reason": "FF++ EfficientNet-B4 checkpoint is not installed."}
+        try:
+            integration = json.loads((settings.ffpp_run / "integration.json").read_text(encoding="utf-8"))
+            checkpoint = settings.ffpp_run / "best.pt"
+            if file_sha256(checkpoint) != integration["checkpoint_sha256"]:
+                raise ValueError("FF++ checkpoint checksum mismatch")
+            if integration.get("format_version") != 1 or integration.get("model_version") != "ffpp-efficientnet-b4":
+                raise ValueError("FF++ checkpoint registration is incompatible")
+            ffpp = {"ffpp_ready": True, "ffpp_model_version": integration["model_version"]}
+        except (OSError, ValueError, KeyError):
+            pass
         audio = {"audio_ready": False}
         try:
             audio_model = settings.audio_run / "model.joblib"
@@ -41,7 +52,7 @@ def model_readiness(settings):
             audio = {"audio_ready": True, "audio_model_version": audio_summary["model_version"]}
         except (OSError, ValueError, KeyError):
             pass
-        return {"ready": True, "model_version": summary["model_version"], **audio}
+        return {"ready": True, "model_version": summary["model_version"], **audio, **ffpp}
     except (OSError, ValueError, KeyError):
         return {"ready": False, "reason": "The trained checkpoint or face detector is missing or damaged. Restore the local baseline files before analyzing videos."}
 

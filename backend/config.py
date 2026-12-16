@@ -12,6 +12,7 @@ MAX_VIDEO_FRAMES = 3600
 @dataclass(frozen=True)
 class Settings:
     run: Path = ROOT / "data/runs/cpu_baseline"
+    ffpp_run: Path = ROOT / "data/runs/ffpp_b4"
     audio_run: Path = field(default_factory=lambda: selected_audio_run(ROOT))
     assets: Path = ROOT / "data/assets"
     temporary: Path = ROOT / "data/backend/temporary"
@@ -20,7 +21,7 @@ class Settings:
     max_bytes: int = 50 * 1024 * 1024
     max_active: int = 3
     max_history: int = 100
-    timeout_seconds: float = 180
+    timeout_seconds: float = 300
     origins: tuple[str, ...] = (
         "http://127.0.0.1:8000", "http://localhost:8000",
         "http://127.0.0.1:5173", "http://localhost:5173",

@@ -39,6 +39,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--audio-run", type=Path, required=True)
+    parser.add_argument("--ffpp-run", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -49,6 +50,18 @@ def main():
         # Reuse the exact CLI prediction path, checkpoint, crops, and threshold.
         from ml.predict import predict_video
         result = {**predict_video(args.run, args.video, assets=args.assets), "source_metadata": source}
+        baseline = result.get("visual")
+        ffpp_result = {"status": "unavailable", "score": None,
+                       "reason": "The FF++ EfficientNet-B4 checkpoint is not installed."}
+        if (args.ffpp_run / "integration.json").is_file() and (args.ffpp_run / "best.pt").is_file():
+            try:
+                from ml.predict_ffpp import predict_video_ffpp
+                ffpp_result = predict_video_ffpp(args.ffpp_run, args.video)
+            except (OSError, ValueError, RuntimeError, KeyError, ImportError):
+                ffpp_result = {"status": "unavailable", "score": None,
+                               "reason": "The FF++ model could not analyze this clip; the baseline result is still available."}
+        result["visual_models"] = {"baseline": baseline or {"status": result["status"], "score": None},
+                                  "ffpp": ffpp_result}
         if (args.audio_run / "model.joblib").is_file():
             try:
                 from audio.predict import predict_video_audio

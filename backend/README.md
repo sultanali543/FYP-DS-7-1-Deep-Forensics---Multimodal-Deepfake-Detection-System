@@ -1,6 +1,6 @@
 # Connected local application
 
-The React frontend sends real videos to a Python FastAPI backend. It runs the trained visual checkpoint and, when installed, the separate ASVspoof 2019 LA audio checkpoint. The two scores are shown separately; there is no fused fraud score.
+The React frontend sends real videos to a Python FastAPI backend. It runs the trained face-crop visual baseline, the optional FF++ EfficientNet-B4 full-frame experiment when installed, and, when available, the separate ASVspoof 2019 LA audio checkpoint. Every model result stays separate; there is no fused fraud score.
 
 ## Run it on Windows
 
@@ -12,7 +12,7 @@ The React frontend sends real videos to a Python FastAPI backend. It runs the tr
 6. Use **View summary** to print/save an unsigned PDF, or **Export JSON** for the full prediction, including frame scores.
 7. Press **Ctrl+C** in the app's terminal to stop it. An active prediction may finish before shutdown.
 
-The packages have already been installed on the development laptop. On another checkout, follow the setup commands in the root `README.txt`, restore or train the visual baseline, and install the audio and frontend dependencies. The local visual checkpoint, its training summary, and `data/assets/` detector files are required. The audio checkpoint under `data/runs/audio_baseline/` is optional; train or restore it using [audio instructions](../audio/README.md). GitHub does not contain model weights. Setup does not retrain a model.
+The packages have already been installed on the development laptop. On another checkout, follow the setup commands in the root `README.txt`, restore or train the visual baseline, and install the audio and frontend dependencies. The local visual checkpoint, its training summary, and `data/assets/` detector files are required. The FF++ checkpoint under `data/runs/ffpp_b4/best.pt` is optional; copy it from Jupyter and run `.venv/Scripts/python.exe -m ml.register_ffpp --run data/runs/ffpp_b4` to create its local checksum registration. Without it, the baseline still runs. The audio checkpoint under `data/runs/audio_baseline/` is optional; train or restore it using [audio instructions](../audio/README.md). GitHub does not contain model weights. Setup does not retrain a model.
 
 For the separate frontend demo, follow the demo commands in the root `README.txt`; its scores are fixed examples. The `npm run build:live` command builds a separate live frontend in `frontend/dist-live/`, overriding demo configuration for that build. The Python backend then serves both UI and API from one local address. It needs no `.env.local` edits. Rebuild after frontend source changes.
 
@@ -25,7 +25,8 @@ React upload page
     -> POST /api/analyses (one MP4)
     -> bounded queue, one CPU job at a time
     -> check duration/resolution and decode the video
-    -> ml.predict.predict_video using the saved ResNet18 checkpoint
+    -> ml.predict.predict_video using the saved face-crop baseline checkpoint
+    -> ml.predict_ffpp.predict_video_ffpp using the optional FF++ checkpoint
     -> audio.predict.predict_video_audio using the saved audio checkpoint, when present
     -> delete the backend's video copy
     -> save result metadata and batch ID in local SQLite
@@ -38,7 +39,8 @@ React upload page
 - **Python / FastAPI / Uvicorn:** file uploads, job status, local HTTP service, and serving the built frontend. See the official [FastAPI upload documentation](https://fastapi.tiangolo.com/tutorial/request-files/) and [Uvicorn settings](https://uvicorn.dev/settings/).
 - **OpenCV and PyTorch:** the existing face detector and frozen ResNet18 encoder with trained logistic classifier. The worker calls the same `ml/predict.py` function as `python -m ml predict`. Its checkpoint and threshold are unchanged.
 - **SoundFile, FFmpeg, NumPy, scikit-learn:** extract the MP4 speech and score it with the CPU log-mel audio classifier. The audio checkpoint and its validation-selected threshold are separate from the visual model.
-- **A Python subprocess per video:** isolates decoding and prediction, with a 180-second timeout. Only one worker runs inference at a time, limiting memory use on this CPU laptop. This adds model-loading time to each request.
+- **FF++ EfficientNet-B4:** optional CPU inference on 8 full frames resized to 300 pixels. It uses the sampling and normalization from its FaceForensics++ training experiment. It is separate from the face-crop baseline, can be slow on a laptop CPU, and has not been evaluated on bank KYC clips.
+- **A Python subprocess per video:** isolates decoding and prediction, with a 300-second timeout. Only one worker runs inference at a time, limiting memory use on this CPU laptop. This adds model-loading time to each request.
 
 SQLite is included with Python and stores only result summaries on this workstation. No cloud upload, GPU, Docker, account login, or paid service is required. This is a single-user local prototype, not a public deployment.
 

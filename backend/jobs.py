@@ -25,7 +25,7 @@ def run_prediction(video, directory, settings):
     subprocess.run(
         [sys.executable, "-m", "backend.worker", "--video", str(video),
          "--output", str(output), "--run", str(settings.run), "--assets", str(settings.assets),
-         "--audio-run", str(settings.audio_run)],
+         "--audio-run", str(settings.audio_run), "--ffpp-run", str(settings.ffpp_run)],
         cwd=ROOT, check=True, timeout=settings.timeout_seconds,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -88,7 +88,7 @@ class Jobs:
         try:
             prediction = self.runner(directory / "video.mp4", directory, self.settings)
         except subprocess.TimeoutExpired:
-            prediction = {"status": "failed", "error": "Analysis exceeded the 3-minute CPU limit. Try a shorter clip at 1080p."}
+            prediction = {"status": "failed", "error": "Analysis exceeded the 5-minute CPU limit. Try a shorter clip at 1080p."}
         except Exception:
             logger.exception("Prediction failed for %s", identifier)
             prediction = {"status": "failed", "error": "The model could not analyze this video. Check the backend window and try another MP4."}

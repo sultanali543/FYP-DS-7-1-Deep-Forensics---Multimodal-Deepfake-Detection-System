@@ -1,4 +1,6 @@
-# ASVspoof 2019 LA CPU audio baseline
+# ASVspoof 2019 LA audio models
+
+The project has two audio models: the CPU log-mel baseline described first, and [RawNet2](#rawnet2-gpu-trained-optional-active-model), which is stronger on the official evaluation data.
 
 For the channel-robustness experiment, independent evaluation, and selecting a verified model in the connected app, see [the audio robustness guide](ROBUSTNESS.md). The original baseline remains available for comparison and rollback.
 
@@ -20,7 +22,7 @@ From the project root, with the existing `.venv`:
 
 `data/runs/audio_baseline/` contains the ignored feature cache, audit, checkpoint, and training summary. The command resumes feature extraction after interruption. It refuses to overwrite a finished model; choose a new `--output` directory for a different experiment. For a short pipeline check, add `--max-groups 1`; this extracts only one row group per split and does **not** train a model.
 
-After training, the connected app uses the checkpoint automatically. An MP4 with a usable audio track shows separate visual and audio scores. There is no unvalidated fused fraud score. If speech is missing or too quiet, the audio field reports insufficient evidence without inventing a score. The uploaded backend copy is still deleted after analysis. The original video and Parquet downloads stay untouched.
+After training, the connected app uses this checkpoint unless another run has been activated. An MP4 with a usable audio track shows separate visual and audio scores. There is no unvalidated fused fraud score. If speech is missing or too quiet, the audio field reports insufficient evidence without inventing a score. The uploaded backend copy is still deleted after analysis. The original video and Parquet downloads stay untouched.
 
 To inspect the audio score alone:
 
@@ -29,3 +31,25 @@ To inspect the audio score alone:
 ```
 
 Dataset/source references: [official 2019 evaluation plan](https://www.asvspoof.org/asvspoof2019/asvspoof2019_evaluation_plan.pdf), [2021 challenge data policy](https://www.asvspoof.org/index2021.html), [community Parquet reupload](https://huggingface.co/datasets/Bisher/ASVspoof_2019_LA/tree/main/data).
+
+## RawNet2 (GPU-trained, optional active model)
+
+`audio/rawnet2.py` runs the RawNet2 checkpoint trained on the full ASVspoof 2019 LA training split. It reads the raw 16 kHz waveform in 64,600-sample windows (about 4 seconds) and averages the fake score. Output index 0 is fake; index 1 is real.
+
+The ignored folder `data/runs/audio_rawnet2/` needs `epoch_96.pth`, `model.py`, `training_summary.json`, `threshold.json`, `release_decision.json` and `dataset_audit.json`. Epoch 96 had the best development accuracy (99.70%). The training notebook records a 4.62% EER on all 71,237 official evaluation clips.
+
+| Same 1,000 official evaluation clips | Log-mel baseline | RawNet2 at 0.5 |
+| --- | ---: | ---: |
+| Balanced accuracy | 84.0% | 95.1% |
+| Real clips flagged as fake | 8 / 500 | 15 / 500 |
+| Fakes missed | 152 / 500 | 34 / 500 |
+
+The 0.5 threshold is provisional. Run `audio/notebooks/rawnet2_threshold_cell.py` in the university Jupyter server, then copy the resulting `threshold.json` into the run folder. Never choose it from evaluation scores.
+
+```powershell
+.\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_rawnet2 --video "C:\path\to\clip.mp4"
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_baseline   # go back
+```
+
+Restart the app after switching models.

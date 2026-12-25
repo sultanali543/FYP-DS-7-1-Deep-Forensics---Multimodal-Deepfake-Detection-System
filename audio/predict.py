@@ -16,6 +16,9 @@ from .features import FEATURE_VERSION, SAMPLE_RATE, waveform_features
 def load_model(run):
     run = Path(run)
     summary = read_json(run / "training_summary.json")
+    if summary.get("model_type") == "rawnet2":
+        from .rawnet2 import load_rawnet2
+        return summary, load_rawnet2(run, summary)
     model_path = run / "model.joblib"
     if sha256_file(model_path) != summary["checkpoint_sha256"]:
         raise ValueError("Audio checkpoint checksum mismatch.")
@@ -59,6 +62,9 @@ def predict_samples(summary, model, samples):
     if samples is None or len(samples) < SAMPLE_RATE // 2:
         return {"status": "insufficient_evidence", "score": None,
                 "reason": "No readable audio track of at least half a second."}
+    if summary.get("model_type") == "rawnet2":
+        from .rawnet2 import predict_rawnet2
+        return predict_rawnet2(summary, model, samples)
     vectors = []
     window = 10 * SAMPLE_RATE
     for start in range(0, len(samples), window):

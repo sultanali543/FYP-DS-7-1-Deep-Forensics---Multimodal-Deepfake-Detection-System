@@ -18,12 +18,18 @@ CURRENT PROJECT STATUS
   analysis screens, results, history, and dashboard views.
 - Backend: Python and FastAPI; accepts videos, runs available model inference,
   and removes its temporary uploaded copy after analysis.
-- Visual baseline: CPU training and inference pipeline is available. The
-  measured DFDC sample experiment is documented under ml/experiments/.
-- Audio baseline: ASVspoof 2019 LA CPU pipeline and inference are available.
-  A separate GPU LogMel CNN experiment was trained on the official LA splits;
-  it is not the active integrated audio model. The LFCC-LCNN GPU experiment
-  is being adapted and has not yet produced a verified checkpoint.
+- Visual baseline (active): ResNet18 on face crops, trained on the DFDC sample.
+  See ml/experiments/.
+- Visual FF++ model (optional): EfficientNet-B4 on 8 full frames, trained on
+  FaceForensics++ c23 Deepfakes. Its score is shown beside the baseline.
+- Audio model: RawNet2 on the raw waveform, trained on ASVspoof 2019 LA with
+  the university GPU. See audio/README.md. Its 0.5 threshold is provisional.
+- Audio baseline: the earlier log-mel CPU model, kept for comparison and
+  rollback. The app uses it unless RawNet2 is installed and activated.
+- Audio experiments not used by the app: GPU LogMel CNN (trained) and LFCC-LCNN
+  (no verified checkpoint).
+- Not built yet: combined REAL / SUSPICIOUS / FAKE verdict, Grad-CAM, server-side
+  SHA-256 hashing, and a server-generated PDF report.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.
 
@@ -38,15 +44,11 @@ Otherwise, from PowerShell in this project folder:
   .\.venv\Scripts\python.exe -m backend --check
   .\.venv\Scripts\python.exe -m backend
 
-The browser should open at http://127.0.0.1:8000. Check for "Local model
-ready · baseline", choose a short MP4, and select "Start analysis". Keep PowerShell open
-while using the app; press Ctrl+C to stop it. The backend deletes its
-temporary uploaded copy after analysis. Your original video stays in place.
-Open http://127.0.0.1:8000. Confirm the app reports that the local model is
-ready, select a short MP4 (or a batch of up to 10), and start analysis. Keep
-the PowerShell window open while the app runs; press Ctrl+C to stop it.
-The backend deletes its temporary uploaded copy after analysis. It preserves
-the original video on your computer.
+The browser should open at http://127.0.0.1:8000. The --check command lists the
+installed visual, FF++ and audio models. In the app, choose a short MP4 (or a
+batch of up to 10) and select "Start analysis". Keep PowerShell open while using
+the app; press Ctrl+C to stop it. The backend deletes its temporary uploaded
+copy after analysis. Your original video stays in place.
 
 FIRST-TIME SETUP
 ----------------
@@ -60,33 +62,45 @@ Install Python and Node.js. Then run from the project folder in PowerShell:
   .\.venv\Scripts\python.exe -m pip install -r audio\requirements.txt
   cd frontend
   npm ci
+  cd ..
 
-Setup installs packages and the face detector. It does not train a deepfake
-model. Copy model.pt and training_summary.json from the training computer to
-data\runs\cpu_baseline\. To enable optional FF++ EfficientNet-B4, copy best.pt
-from Jupyter to data\runs\ffpp_b4\best.pt, then run:
+Setup installs packages and the face detector. It does not train any deepfake
+model. Model weights and datasets are not on GitHub, so copy these folders from
+a team laptop or the training server:
 
-  .\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
+1. Visual baseline (required): model.pt and training_summary.json into
+   data\runs\cpu_baseline\.
 
-The backend verifies the FF++ checkpoint hash at startup and displays both
-visual models separately. Without best.pt, the baseline still works. Keep
-model weights out of GitHub. For audio, copy model.joblib and
-training_summary.json to data\runs\audio_baseline\. Datasets and weights are
-not on GitHub.
+2. FF++ EfficientNet-B4 (optional): best.pt into data\runs\ffpp_b4\. On
+   JupyterLab it is in datasets/ffpp_b4_resume_f8_e5. If the download is named
+   best.pt.zip, rename it to best.pt; do not extract it. Then run:
 
-To download the B4 checkpoint from JupyterLab, open
-datasets/ffpp_b4_resume_f8_e5, right-click best.pt, choose Download, and save
-it on this laptop as data\runs\ffpp_b4\best.pt inside this project folder.
-See backend\README.md for troubleshooting.
-This installs software and the face detector; it does not train deepfake
-models. Copy verified model artifacts from the training machine into the
-matching data/runs/ directory. Model weights and datasets are excluded from
-Git. See backend/README.md, ml/README.md, and audio/README.md for details.
+   .\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
+
+3. RawNet2 audio (recommended): the whole data\runs\audio_rawnet2\ folder.
+   audio/README.md lists its files. Then run:
+
+   .\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2
+
+4. Audio baseline (optional): model.joblib and training_summary.json into
+   data\runs\audio_baseline\.
+
+Restart the app after installing or switching a model. See backend/README.md,
+ml/README.md, and audio/README.md for details.
 
 USEFUL COMMANDS
 ---------------
 Visual prediction:
   .\.venv\Scripts\python.exe -m ml predict --video "C:\path\to\video.mp4"
+
+Audio prediction with RawNet2:
+  .\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_rawnet2 --video "C:\path\to\video.mp4"
+
+Switch back to the audio baseline:
+  .\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_baseline
+
+Run the Python tests:
+  .\.venv\Scripts\python.exe -m pytest audio/tests backend/tests ml/tests -q
 
 Train the visual baseline from a DFDC sample archive:
   .\.venv\Scripts\python.exe -m ml run --source "C:\path\to\train_sample_videos.zip"
@@ -110,13 +124,24 @@ data/                  Local datasets and checkpoints; excluded from Git
 
 MODEL EVALUATION AND LIMITS
 ----------------------------
+Each result below uses a different test set unless stated, so do not rank the
+visual models against each other.
+
+- ResNet18: 84.3% balanced accuracy on 79 held-out DFDC sample videos.
+- EfficientNet-B4: 80.5% balanced accuracy on 200 held-out FF++ videos. It missed
+  31 of 100 fakes. It was trained on whole frames and one forgery type.
+- RawNet2: 4.62% equal error rate on all 71,237 ASVspoof 2019 LA evaluation clips.
+  On a fixed 1,000-clip subset: 95.1% balanced accuracy, 34 of 500 fakes missed,
+  15 of 500 real clips flagged.
+- Audio baseline, same 1,000 clips: 84.0% balanced accuracy, 152 of 500 fakes
+  missed, 8 of 500 real clips flagged.
+- GPU LogMel CNN: 89.35% balanced accuracy on the LA evaluation protocol.
+
 The visual baseline has produced false alarms on genuine videos, especially
-compressed or unfamiliar recordings. The audio GPU LogMel CNN achieved 95.60%
-development balanced accuracy and 89.35% on the ASVspoof 2019 LA evaluation
-protocol at a threshold selected on development data. Its evaluation fake-miss
-rate was 18.91%. These results are dataset-specific and do not establish
-performance on bank KYC recordings. Do not change a threshold based on the
-held-out evaluation result.
+compressed or unfamiliar recordings. RawNet2 learned from clean studio speech
+and has not been validated on phone or WhatsApp audio. These results do not
+establish performance on bank KYC recordings. Never choose a threshold from
+held-out evaluation results.
 
 Do not use this prototype to approve or deny a bank customer. Real deployment
 requires further independent evaluation, calibrated multimodal fusion,

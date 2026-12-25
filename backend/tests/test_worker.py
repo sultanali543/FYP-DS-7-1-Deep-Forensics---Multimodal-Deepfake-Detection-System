@@ -44,7 +44,7 @@ def test_worker_adds_only_real_audio_scores(tmp_path, monkeypatch):
         "status": "complete", "score": 0.6, "verdict": "FAKE", "model_version": "audio-test"})
     output = tmp_path / "result.json"
     args = ["worker", "--video", str(tmp_path / "clip.mp4"), "--output", str(output),
-            "--run", str(tmp_path), "--assets", str(tmp_path), "--audio-run", str(audio_run)]
+            "--run", str(tmp_path), "--assets", str(tmp_path), "--audio-run", str(audio_run), "--ffpp-run", str(tmp_path / "ffpp")]
     monkeypatch.setattr(sys, "argv", args)
     worker.main()
     result = json.loads(output.read_text())

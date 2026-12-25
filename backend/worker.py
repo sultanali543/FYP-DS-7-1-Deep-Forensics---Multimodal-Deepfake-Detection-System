@@ -62,7 +62,8 @@ def main():
                                "reason": "The FF++ model could not analyze this clip; the baseline result is still available."}
         result["visual_models"] = {"baseline": baseline or {"status": result["status"], "score": None},
                                   "ffpp": ffpp_result}
-        if (args.audio_run / "model.joblib").is_file():
+        from audio.active import checkpoint_path
+        if checkpoint_path(args.audio_run).is_file():
             try:
                 from audio.predict import predict_video_audio
                 result["audio"] = predict_video_audio(args.audio_run, args.video)

@@ -12,10 +12,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from audio.active import checkpoint_path
 from ml.common import file_sha256
 from .config import Settings
 from .jobs import Jobs, run_prediction
 
+AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
 LIMIT_MESSAGE = "This upload exceeds the 50 MB prototype limit."
 
 
@@ -43,12 +45,17 @@ def model_readiness(settings):
             pass
         audio = {"audio_ready": False}
         try:
-            audio_model = settings.audio_run / "model.joblib"
+            audio_model = checkpoint_path(settings.audio_run)
             audio_summary = json.loads((settings.audio_run / "training_summary.json").read_text(encoding="utf-8"))
             if file_sha256(audio_model) != audio_summary["checkpoint_sha256"]:
                 raise ValueError("Audio checkpoint checksum mismatch")
-            if audio_summary.get("status") != "trained" or audio_summary.get("feature_version") != "logmel128-cepstra40-summary-v1":
+            if audio_summary.get("status") != "trained" or audio_summary.get("feature_version") not in AUDIO_FEATURE_VERSIONS:
                 raise ValueError("Audio checkpoint format is incompatible")
+            if audio_summary.get("model_type") == "rawnet2":
+                if file_sha256(settings.audio_run / "model.py") != audio_summary["model_code_sha256"]:
+                    raise ValueError("RawNet2 model code checksum mismatch")
+                if not 0 < float(json.loads((settings.audio_run / "threshold.json").read_text(encoding="utf-8"))["threshold"]) < 1:
+                    raise ValueError("RawNet2 threshold is invalid")
             audio = {"audio_ready": True, "audio_model_version": audio_summary["model_version"]}
         except (OSError, ValueError, KeyError):
             pass

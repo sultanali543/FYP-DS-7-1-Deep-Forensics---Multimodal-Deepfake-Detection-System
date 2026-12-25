@@ -1,6 +1,6 @@
 # Connected local application
 
-The React frontend sends real videos to a Python FastAPI backend. It runs the trained face-crop visual baseline, the optional FF++ EfficientNet-B4 full-frame experiment when installed, and, when available, the separate ASVspoof 2019 LA audio checkpoint. Every model result stays separate; there is no fused fraud score.
+The React frontend sends real videos to a Python FastAPI backend. It runs the trained face-crop visual baseline, the optional FF++ EfficientNet-B4 full-frame experiment when installed, and, when available, the selected ASVspoof 2019 LA audio model (RawNet2 or the log-mel baseline). Every model result stays separate; there is no fused fraud score.
 
 ## Run it on Windows
 
@@ -18,7 +18,7 @@ For the separate frontend demo, follow the demo commands in the root `README.txt
 
 ## What happens after an upload
 
-The audio run can be selected using `python -m audio activate --run data/runs/<run-name>` with the project's Python environment. Restart the app after activation. A checksum-verified local pointer selects that run; an alternative also requires a matching approved release decision. The candidate reported on 12 November did not pass that check. Without a pointer, the original audio baseline is used. An invalid pointer produces an explicit startup error. See [audio model selection and rollback](../audio/ROBUSTNESS.md).
+The audio run can be selected using `python -m audio activate --run data/runs/<run-name>` with the project's Python environment. Restart the app after activation. A checksum-verified local pointer selects that run; an alternative also requires a matching approved release decision. The robustness candidate reported on 12 November did not pass that check. RawNet2 was approved by the project team on 25 December, with its higher genuine false-alarm rate recorded in its release decision. Without a pointer, the original audio baseline is used. An invalid pointer produces an explicit startup error. See [audio model selection and rollback](../audio/ROBUSTNESS.md).
 
 ```text
 React upload page
@@ -27,7 +27,7 @@ React upload page
     -> check duration/resolution and decode the video
     -> ml.predict.predict_video using the saved face-crop baseline checkpoint
     -> ml.predict_ffpp.predict_video_ffpp using the optional FF++ checkpoint
-    -> audio.predict.predict_video_audio using the saved audio checkpoint, when present
+    -> audio.predict.predict_video_audio using the selected audio model, when present
     -> delete the backend's video copy
     -> save result metadata and batch ID in local SQLite
     -> GET /api/analyses/{id} returns the actual result
@@ -38,7 +38,8 @@ React upload page
 - **React / JavaScript / CSS:** the existing interface, preview, polling, history, and reports.
 - **Python / FastAPI / Uvicorn:** file uploads, job status, local HTTP service, and serving the built frontend. See the official [FastAPI upload documentation](https://fastapi.tiangolo.com/tutorial/request-files/) and [Uvicorn settings](https://uvicorn.dev/settings/).
 - **OpenCV and PyTorch:** the existing face detector and frozen ResNet18 encoder with trained logistic classifier. The worker calls the same `ml/predict.py` function as `python -m ml predict`. Its checkpoint and threshold are unchanged.
-- **SoundFile, FFmpeg, NumPy, scikit-learn:** extract the MP4 speech and score it with the CPU log-mel audio classifier. The audio checkpoint and its validation-selected threshold are separate from the visual model.
+- **SoundFile, FFmpeg, NumPy, scikit-learn:** extract the MP4 speech and score it with the CPU log-mel baseline, whose threshold was chosen on validation data. It is separate from the visual models.
+- **RawNet2 (`audio/rawnet2.py`):** PyTorch CPU inference on the raw 16 kHz waveform in windows of about 4 seconds. It is used when selected in `data/runs/audio_active.json`. Its 0.5 threshold is provisional until one is chosen on the development set.
 - **FF++ EfficientNet-B4:** optional CPU inference on 8 full frames resized to 300 pixels. It uses the sampling and normalization from its FaceForensics++ training experiment. It is separate from the face-crop baseline, can be slow on a laptop CPU, and has not been evaluated on bank KYC clips.
 - **A Python subprocess per video:** isolates decoding and prediction, with a 300-second timeout. Only one worker runs inference at a time, limiting memory use on this CPU laptop. This adds model-loading time to each request.
 

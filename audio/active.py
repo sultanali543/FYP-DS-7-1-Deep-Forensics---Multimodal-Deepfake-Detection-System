@@ -6,6 +6,18 @@ import json
 from pathlib import Path
 
 
+def checkpoint_path(run):
+    """Return the weights file named by a run's summary; older runs use model.joblib."""
+    run, name = Path(run), "model.joblib"
+    try:
+        name = json.loads((run / "training_summary.json").read_text(encoding="utf-8")).get("checkpoint_file", name)
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not isinstance(name, str) or not name or Path(name).name != name or "\\" in name:
+        raise ValueError("Invalid audio checkpoint name.")
+    return run / name
+
+
 def _check_release(run, summary):
     """Keep unevaluated or rejected alternative weights out of the live app."""
     if run.name == "audio_baseline":
@@ -37,7 +49,7 @@ def selected_audio_run(root):
             raise ValueError("Invalid audio run path.")
         summary = json.loads((run / "training_summary.json").read_text(encoding="utf-8"))
         digest = hashlib.sha256()
-        with (run / "model.joblib").open("rb") as source:
+        with checkpoint_path(run).open("rb") as source:
             for block in iter(lambda: source.read(1024 * 1024), b""):
                 digest.update(block)
         checksum = digest.hexdigest()

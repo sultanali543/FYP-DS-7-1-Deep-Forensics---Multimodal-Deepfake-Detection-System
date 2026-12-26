@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioLabel, batchSummaries, filterSessionRecords, recentActivity, sessionMetrics, visualLabel } from '../src/lib/dashboard.js';
+import { audioLabel, batchSummaries, filterSessionRecords, finalLabel, recentActivity, sessionMetrics, visualLabel } from '../src/lib/dashboard.js';
 
 const record = (id, verdict, audioVerdict, created_at, status = 'complete') => ({
   id, status, created_at, source: { name: `${id}.mp4` },
@@ -45,4 +45,13 @@ test('batch summaries keep each batch separate from single analyses', () => {
   assert.equal(batches[0].metrics.total, 2);
   assert.equal(batches[0].metrics.real, 1);
   assert.equal(batches[0].metrics.fake, 1);
+});
+
+test('final result comes from the main-model decision, not the baseline', () => {
+  const live = { ...record('live', 'FAKE', 'REAL', '2026-12-25T10:00:00Z'), mode: 'live' };
+  assert.equal(finalLabel(live), 'No final');
+  const decided = { ...live, final: { verdict: 'REAL', visual: { score: .1 }, audio: { score: .1 } } };
+  assert.equal(finalLabel(decided), 'REAL');
+  assert.deepEqual(filterSessionRecords([decided], { finding: 'fake' }), []);
+  assert.deepEqual(sessionMetrics([decided]), { total: 1, real: 1, fake: 0, review: 0, audio: 1, disagreements: 0 });
 });

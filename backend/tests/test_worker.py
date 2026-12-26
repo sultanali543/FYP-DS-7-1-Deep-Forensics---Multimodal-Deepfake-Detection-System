@@ -50,6 +50,8 @@ def test_worker_adds_only_real_audio_scores(tmp_path, monkeypatch):
     result = json.loads(output.read_text())
     assert result["scope"] == "multimodal"
     assert result["audio"]["score"] == 0.6
+    # Neither main model is present here, so the baseline FAKE label must not decide.
+    assert result["final"]["verdict"] == "SUSPICIOUS"
     monkeypatch.setattr(audio_predict, "predict_video_audio", lambda *_: {
         "status": "insufficient_evidence", "score": None})
     worker.main()

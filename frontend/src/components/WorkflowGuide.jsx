@@ -10,7 +10,7 @@ export default function WorkflowGuide({ isDemo, audioReady = false }) {
       <li><strong>Review and export.</strong><span>Read the available model results, inspect frame coverage, export JSON, or print an unsigned summary.</span></li>
     </ol>
     <Notice>{isDemo ? 'Demo scores are fixed examples. Follow README.txt to start the connected app and run the trained models.' : 'Experimental baseline: false alarms and missed fakes are possible. REAL does not verify identity, and FAKE is a model prediction, not proof of manipulation.'}</Notice>
-    <p>{isDemo ? 'Audio detection is unavailable in demo mode.' : audioReady ? 'Audio detection is enabled for videos with a usable audio track.' : 'The audio checkpoint is not installed here.'}{!isDemo && ' Each uploaded video gets a SHA-256 fingerprint and Grad-CAM heatmaps from EfficientNet-B4.'} Digital signatures are not implemented.</p>
+    <p>{isDemo ? 'Audio detection is unavailable in demo mode.' : audioReady ? 'Audio detection is enabled for videos with a usable audio track.' : 'The audio checkpoint is not installed here.'}{!isDemo && ' Each uploaded video gets a SHA-256 fingerprint and Grad-CAM heatmaps from EfficientNet-B4. Usable audio also gets a spectrogram.'} Digital signatures are not implemented.</p>
     {!isDemo && <p className="guide-small">The backend deletes its uploaded copy after analysis, including failed attempts. Your original file stays on your computer. Results remain in server memory until it closes and in this browser tab’s recent sessions. Keep the app window open while using it.</p>}
   </div>;
 }

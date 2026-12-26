@@ -59,6 +59,8 @@ The visual baseline samples up to 12 frames and requires at least four usable fa
 
 **A completed result includes Grad-CAM heatmaps.** They cover the four highest-scoring frames of EfficientNet-B4 and come from the same pass as the score, so they do not change it. Red marks the regions that pushed that frame toward FAKE most. Colors are scaled within each frame, so a low-scoring frame can still show red. The images contain the person's face: they stay in server memory with the result until the app closes or 100 newer results replace it, and are never written to the history database or JSON export.
 
+**A completed audio result includes a spectrogram** in `audio.spectrogram_url`. It shows the exact 16 kHz audio that was scored and follows the same storage rule as the heatmaps.
+
 Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Digital signatures and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
 
 ## Storage and cleanup

@@ -22,9 +22,11 @@ class AnalysisHistory:
         return sqlite3.connect(self.path, timeout=10)
 
     def save(self, result):
-        # Keep result metadata, never the video or future inline image evidence.
+        # Keep result metadata, never the video, face images or spectrogram.
         summary = deepcopy(result)
         summary["evidence"] = []
+        if isinstance(summary.get("audio"), dict):
+            summary["audio"].pop("spectrogram_url", None)
         payload = json.dumps(summary, ensure_ascii=False)
         with self._connect() as connection:
             connection.execute(

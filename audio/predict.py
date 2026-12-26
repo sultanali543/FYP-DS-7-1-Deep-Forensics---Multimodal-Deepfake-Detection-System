@@ -52,7 +52,14 @@ def decode_video_audio(video):
 def predict_video_audio(run, video):
     summary, model = load_model(run)
     samples = decode_video_audio(video)
-    return predict_samples(summary, model, samples)
+    result = predict_samples(summary, model, samples)
+    if result["status"] == "complete":
+        try:
+            from .spectrogram import spectrogram_url
+            result["spectrogram_url"] = spectrogram_url(samples)
+        except Exception:  # The picture is optional and must never cost the score.
+            result["spectrogram_url"] = None
+    return result
 
 
 def predict_samples(summary, model, samples):

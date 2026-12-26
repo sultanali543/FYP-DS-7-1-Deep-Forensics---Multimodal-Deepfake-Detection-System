@@ -147,6 +147,12 @@ test('exported JSON keeps heatmap details but never the face images', () => {
   assert.deepEqual(exportRecord({ id: 'failed' }).evidence, []);
 });
 
+test('exported JSON keeps the audio score but not the spectrogram', () => {
+  const record = { id: 'job', evidence: [], audio: { score: 0.4, spectrogram_url: 'data:x' } };
+  assert.deepEqual(exportRecord(record).audio, { score: 0.4 });
+  assert.equal(record.audio.spectrogram_url, 'data:x');
+});
+
 test('aborted requests preserve AbortError for polling cleanup', async () => {
   const controller = new AbortController(); controller.abort();
   const service = createAnalysisService();

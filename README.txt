@@ -34,6 +34,8 @@ CURRENT PROJECT STATUS
   (no verified checkpoint).
 - Heatmaps: Grad-CAM for EfficientNet-B4 on its 4 highest-scoring frames, shown
   with a new result and in the printable summary. They are not saved in history.
+- Spectrogram: a picture of the analyzed audio, shown in the same places. It is
+  not a model output and does not show why the audio score was given.
 - Not built yet: calibrated decision thresholds and a server-generated PDF report.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.

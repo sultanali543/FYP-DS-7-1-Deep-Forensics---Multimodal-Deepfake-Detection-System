@@ -61,7 +61,7 @@ The visual baseline samples up to 12 frames and requires at least four usable fa
 
 **A completed audio result includes a spectrogram** in `audio.spectrogram_url`. It shows the exact 16 kHz audio that was scored and follows the same storage rule as the heatmaps.
 
-Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Digital signatures and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
+Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Digital signatures and protected audit logging remain unavailable. The PDF report and browser summary are unsigned, not certified forensic reports.
 
 ## Storage and cleanup
 
@@ -93,10 +93,11 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | `GET /api/health` | Ready state, model version, limits, retention policy |
 | `POST /api/analyses` | Multipart `file` and optional `batch_id`; HTTP 202 with job ID |
 | `GET /api/analyses/{id}` | Queued/running/complete/failed/insufficient_evidence result |
+| `GET /api/analyses/{id}/report` | Unsigned PDF report; 404 for an unknown ID, 409 without a completed final result |
 | `GET /api/history` | Saved result summaries, newest first |
 | `GET /docs` | FastAPI's local API documentation |
 
-There is no server PDF endpoint; `report_available` is false. The existing browser print/JSON exports work with real results. Stages in live mode are `queued` and `analyzing`; the latter includes decoding, face extraction, and inference rather than simulated timed steps.
+`report_available` is true for a completed analysis that has a final result. [report.py](report.py) builds the PDF on request from the in-memory result, or from the saved record after a restart. Saved records hold no images, so that version says they are missing. The server does not store the PDF. A downloaded copy can contain the person's face, so handle it as personal data. Browser print and JSON export still work. Stages in live mode are `queued` and `analyzing`; the latter includes decoding, face extraction, and inference rather than simulated timed steps.
 
 Start the backend with `.venv/Scripts/python.exe -m backend --no-browser` after `npm run build:live` in `frontend/`. For frontend hot reload, run the backend, set `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://127.0.0.1:8000` in an ignored `frontend/.env.local`, and run `npm run dev`. Development CORS allows localhost/127.0.0.1 on port 5173; use that port or deliberately adjust the allowlist. Foreign browser origins and unexpected Host headers are rejected. Bind to loopback and use **one server worker**; the job store is in memory.
 

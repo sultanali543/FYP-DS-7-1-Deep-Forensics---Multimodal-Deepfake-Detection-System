@@ -6,7 +6,7 @@ import re
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -18,9 +18,18 @@ from ml.common import file_sha256
 from .config import Settings
 from .fusion import combine
 from .jobs import Jobs, run_prediction
+from .report import build_report
 
 AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
 LIMIT_MESSAGE = "This upload exceeds the 50 MB prototype limit."
+
+
+def upgrade_record(record):
+    """Fill fields that older saved results lack. They already hold both main scores."""
+    if "final" not in record and record.get("visual_models"):
+        record["final"] = combine(record)
+    record["report_available"] = bool(record.get("status") == "complete" and record.get("final"))
+    return record
 
 
 def model_readiness(settings):
@@ -124,12 +133,7 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
 
     @app.get("/api/history")
     def history(request: Request):
-        records = request.app.state.jobs.history.all()
-        for record in records:
-            # Results saved before the final decision existed already hold both main scores.
-            if "final" not in record and record.get("visual_models"):
-                record["final"] = combine(record)
-        return {"records": records}
+        return {"records": [upgrade_record(record) for record in request.app.state.jobs.history.all()]}
 
     @app.post("/api/analyses", status_code=202)
     async def upload(request: Request):
@@ -194,6 +198,18 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
         if result is None:
             raise HTTPException(404, "This analysis is unavailable. The server may have restarted; upload the video again.")
         return result
+
+    @app.get("/api/analyses/{identifier}/report")
+    def report(identifier: str, request: Request):
+        jobs = request.app.state.jobs
+        # The in-memory result still has its images; a saved one never does.
+        result = jobs.get(identifier) or jobs.history.get(identifier)
+        if result is None:
+            raise HTTPException(404, "This analysis was not found. Analyze the video again.")
+        if not upgrade_record(result)["report_available"]:
+            raise HTTPException(409, "A report needs a completed analysis with a final result.")
+        return Response(build_report(result), media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="{result["id"]}-report.pdf"', "Cache-Control": "no-store"})
 
     if (settings.frontend / "index.html").is_file():
         app.mount("/", StaticFiles(directory=settings.frontend, html=True), name="frontend")

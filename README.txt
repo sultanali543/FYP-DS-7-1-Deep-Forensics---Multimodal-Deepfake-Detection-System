@@ -9,8 +9,8 @@ clips. It provides separate visual and audio model signals, a local review
 interface, and a bounded batch-analysis workflow for up to 10 videos.
 
 This is an experimental research system. A model score is not proof of fraud,
-identity, or customer eligibility. Visual and audio scores are not yet fused
-into a calibrated final decision.
+identity, or customer eligibility. The final REAL / SUSPICIOUS / FAKE result
+uses provisional rules that have not been calibrated yet.
 
 CURRENT PROJECT STATUS
 ----------------------
@@ -18,18 +18,21 @@ CURRENT PROJECT STATUS
   analysis screens, results, history, and dashboard views.
 - Backend: Python and FastAPI; accepts videos, runs available model inference,
   and removes its temporary uploaded copy after analysis.
-- Visual baseline (active): ResNet18 on face crops, trained on the DFDC sample.
-  See ml/experiments/.
-- Visual FF++ model (optional): EfficientNet-B4 on 8 full frames, trained on
-  FaceForensics++ c23 Deepfakes. Its score is shown beside the baseline.
-- Audio model: RawNet2 on the raw waveform, trained on ASVspoof 2019 LA with
+- Final result: rules in backend/fusion.py use only EfficientNet-B4 (video) and
+  RawNet2 (audio). FAKE if video >= 0.70 or audio >= 0.65. REAL if video < 0.35
+  and audio < 0.30. Anything else, or a missing main score, is SUSPICIOUS.
+- Visual baseline (comparison only): ResNet18 on face crops, trained on the DFDC
+  sample. It does not affect the final result. See ml/experiments/.
+- Main visual model: EfficientNet-B4 on 8 full frames, trained on
+  FaceForensics++ c23 Deepfakes.
+- Main audio model: RawNet2 on the raw waveform, trained on ASVspoof 2019 LA with
   the university GPU. See audio/README.md. Its 0.5 threshold is provisional.
 - Audio baseline: the earlier log-mel CPU model, kept for comparison and
   rollback. The app uses it unless RawNet2 is installed and activated.
 - Audio experiments not used by the app: GPU LogMel CNN (trained) and LFCC-LCNN
   (no verified checkpoint).
-- Not built yet: combined REAL / SUSPICIOUS / FAKE verdict, Grad-CAM, server-side
-  SHA-256 hashing, and a server-generated PDF report.
+- Not built yet: calibrated decision thresholds, Grad-CAM, server-side SHA-256
+  hashing, and a server-generated PDF report.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.
 
@@ -71,13 +74,13 @@ a team laptop or the training server:
 1. Visual baseline (required): model.pt and training_summary.json into
    data\runs\cpu_baseline\.
 
-2. FF++ EfficientNet-B4 (optional): best.pt into data\runs\ffpp_b4\. On
+2. FF++ EfficientNet-B4 (needed for a REAL result): best.pt into data\runs\ffpp_b4\. On
    JupyterLab it is in datasets/ffpp_b4_resume_f8_e5. If the download is named
    best.pt.zip, rename it to best.pt; do not extract it. Then run:
 
    .\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
 
-3. RawNet2 audio (recommended): the whole data\runs\audio_rawnet2\ folder.
+3. RawNet2 audio (needed for a REAL result): the whole data\runs\audio_rawnet2\ folder.
    audio/README.md lists its files. Then run:
 
    .\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2

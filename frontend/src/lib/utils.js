@@ -54,6 +54,7 @@ export function validateResult(result) {
       throw new Error('The FF++ model score is invalid.');
     }
   }
+  if (result.final && !['REAL', 'SUSPICIOUS', 'FAKE'].includes(result.final.verdict)) throw new Error('The final decision is invalid.');
   if (result.scope === 'multimodal' && (result.audio?.status !== 'complete' || !Number.isFinite(result.audio.score) || result.audio.score < 0 || result.audio.score > 1 || !['REAL', 'FAKE'].includes(result.audio.verdict))) {
     throw new Error('The analysis service returned an incomplete audio result.');
   }

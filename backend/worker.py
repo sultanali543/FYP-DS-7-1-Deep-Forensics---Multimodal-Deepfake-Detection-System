@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from .config import MAX_VIDEO_FRAMES, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS
+from .fusion import combine
 
 
 def inspect_video(path):
@@ -72,6 +73,7 @@ def main():
                                    "reason": "The audio model could not analyze this track."}
             if result["audio"]["status"] == "complete":
                 result["scope"] = "multimodal"
+        result["final"] = combine(result)
     args.output.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
 
 

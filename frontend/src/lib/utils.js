@@ -61,9 +61,14 @@ export function validateResult(result) {
   return result;
 }
 
-// Evidence images show the person's face, so exported files keep only frame details.
+// Images show the person's face and speech, so exported files keep only the details.
 export function exportRecord(record) {
-  return { ...record, evidence: (record.evidence || []).map(({ image_url, base_image_url, ...details }) => details) };
+  const exported = { ...record, evidence: (record.evidence || []).map(({ image_url, base_image_url, ...details }) => details) };
+  if (record.audio) {
+    const { spectrogram_url, ...audio } = record.audio;
+    exported.audio = audio;
+  }
+  return exported;
 }
 
 export function readHistory(storage) {

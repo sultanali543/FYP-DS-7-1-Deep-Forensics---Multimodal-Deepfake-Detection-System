@@ -4,6 +4,19 @@ export function visualLabel(record) {
   return record.visual?.verdict || 'Unavailable';
 }
 
+// The final decision uses the main models. Demo records only have a sample visual label.
+export function finalLabel(record) {
+  if (record.status === 'complete' && record.final) return record.final.verdict;
+  if (record.status === 'complete' && record.mode === 'live') return 'No final';
+  return visualLabel(record);
+}
+
+export function finalScore(record) {
+  const scores = [record.final?.visual?.score, record.final?.audio?.score].filter(Number.isFinite);
+  if (record.final) return scores.length ? Math.max(...scores) : -1;
+  return record.mode === 'live' ? -1 : record.visual?.score ?? -1;
+}
+
 export function audioLabel(record) {
   if (record.audio?.status === 'complete') return record.audio.verdict || 'Unavailable';
   if (record.audio?.status === 'insufficient_evidence') return 'Insufficient';
@@ -13,13 +26,13 @@ export function audioLabel(record) {
 export function sessionMetrics(records) {
   const counts = { total: records.length, real: 0, fake: 0, review: 0, audio: 0, disagreements: 0 };
   for (const record of records) {
-    const visual = visualLabel(record);
+    const visual = finalLabel(record);
     if (visual === 'REAL') counts.real += 1;
     else if (visual === 'FAKE') counts.fake += 1;
     else counts.review += 1;
     if (record.audio?.status === 'complete') {
       counts.audio += 1;
-      if (['REAL', 'FAKE'].includes(visual) && record.audio.verdict !== visual) counts.disagreements += 1;
+      if (!record.final && ['REAL', 'FAKE'].includes(visual) && record.audio.verdict !== visual) counts.disagreements += 1;
     }
   }
   return counts;
@@ -28,13 +41,13 @@ export function sessionMetrics(records) {
 export function filterSessionRecords(records, { query = '', finding = 'all', sort = 'newest' } = {}) {
   const needle = query.trim().toLocaleLowerCase();
   const filtered = records.filter((record) => {
-    if (finding !== 'all' && visualLabel(record).toLowerCase() !== finding) return false;
-    return !needle || [record.source?.name, record.id, record.batch_id, record.visual?.verdict, record.audio?.verdict]
+    if (finding !== 'all' && finalLabel(record).toLowerCase() !== finding) return false;
+    return !needle || [record.source?.name, record.id, record.batch_id, finalLabel(record), record.audio?.verdict]
       .some((value) => String(value || '').toLocaleLowerCase().includes(needle));
   });
   return filtered.sort((a, b) => {
     if (sort === 'name') return String(a.source?.name || '').localeCompare(String(b.source?.name || ''));
-    if (sort === 'score') return (b.visual?.score ?? -1) - (a.visual?.score ?? -1);
+    if (sort === 'score') return finalScore(b) - finalScore(a);
     return Date.parse(b.created_at) - Date.parse(a.created_at);
   });
 }
@@ -64,6 +77,6 @@ export function recentActivity(records, days = 7, now = new Date()) {
       const time = Date.parse(record.created_at);
       return time >= day.getTime() && time < next.getTime();
     });
-    return { date: day, total: items.length, fake: items.filter((item) => visualLabel(item) === 'FAKE').length };
+    return { date: day, total: items.length, fake: items.filter((item) => finalLabel(item) === 'FAKE').length };
   });
 }

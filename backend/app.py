@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from audio.active import checkpoint_path
 from ml.common import file_sha256
 from .config import Settings
+from .fusion import combine
 from .jobs import Jobs, run_prediction
 
 AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
@@ -122,7 +123,12 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
 
     @app.get("/api/history")
     def history(request: Request):
-        return {"records": request.app.state.jobs.history.all()}
+        records = request.app.state.jobs.history.all()
+        for record in records:
+            # Results saved before the final decision existed already hold both main scores.
+            if "final" not in record and record.get("visual_models"):
+                record["final"] = combine(record)
+        return {"records": records}
 
     @app.post("/api/analyses", status_code=202)
     async def upload(request: Request):

@@ -55,7 +55,9 @@ The visual baseline samples up to 12 frames and requires at least four usable fa
 
 **REAL and FAKE are experimental model predictions.** Neither score is a calibrated probability of manipulation, identity fraud, or bank eligibility. False alarms and missed fakes remain possible. The visual model's [baseline report](../ml/experiments/dfdc_sample_cpu_2026-11-06.md) and [external-video diagnostic](../ml/experiments/external_video_44639_2026-11-06.md) describe its limits. The [audio robustness report](../audio/experiments/asvspoof2019_la_robustness_2026-11-12.md) includes an independent official-data subset; the new candidate was not activated because its genuine false alarms increased. Representative compressed banking-video evaluation is still needed. Connecting models does not improve their measured accuracy.
 
-Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Grad-CAM images, uploaded-video hashing, digital signatures, and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
+**Every accepted upload gets a SHA-256 fingerprint.** The server hashes the bytes as they arrive, before analysis, and saves the value in the result and local history even if the analysis fails. To check a file later, run `Get-FileHash "C:\path\to\video.mp4"` in PowerShell and compare; letter case does not matter. A match shows the file has the same bytes. It does not show that the video is genuine, and the saved record itself is not signed or tamper-proof. Results saved before this feature have no fingerprint.
+
+Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Grad-CAM images, digital signatures, and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
 
 ## Storage and cleanup
 

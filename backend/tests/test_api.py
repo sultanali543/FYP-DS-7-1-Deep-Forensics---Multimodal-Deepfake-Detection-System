@@ -60,7 +60,8 @@ def test_success_preserves_prediction_and_deletes_only_server_copy(settings, tmp
         assert result["mode"] == "live"
         assert result["upload_deleted"] is True
         assert result["audio"] == {"status": "not_implemented", "score": None}
-        assert result["evidence"] == [] and result["sha256"] is None
+        assert result["evidence"] == []
+        assert result["sha256"] == hashlib.sha256(original.read_bytes()).hexdigest()
         assert result["report_available"] is False
         assert list(client.app.state.jobs.directory.iterdir()) == []
         assert original.read_bytes() == MP4_HEADER
@@ -79,6 +80,7 @@ def test_non_success_outcomes_never_invent_score_and_always_clean(settings, outc
         result = terminal(client, upload(client).json()["id"])
         assert result["status"] == ("insufficient_evidence" if outcome == "no_face" else "failed")
         assert "visual" not in result
+        assert result["sha256"] == hashlib.sha256(MP4_HEADER).hexdigest()
         assert result["upload_deleted"] is True
         assert "internal path" not in json.dumps(result)
         assert list(client.app.state.jobs.directory.iterdir()) == []
@@ -181,6 +183,23 @@ def test_batch_results_are_saved_without_videos_and_survive_restart(settings):
         assert all(item["visual"]["verdict"] == "FAKE" and item["upload_deleted"] for item in records)
         assert all(item["batch_id"] == batch_id and item["evidence"] == [] for item in records)
     assert MP4_HEADER not in (settings.temporary.parent / "analysis_history.sqlite3").read_bytes()
+
+
+def test_fingerprint_covers_every_uploaded_byte_and_is_saved(settings):
+    # Larger than the 1 MiB read size, so several chunks must be hashed in order.
+    original = MP4_HEADER + bytes(range(256)) * 10000
+    changed = original[:-1] + b"\x00"
+    stored = []
+    def runner(video, *_):
+        stored.append(hashlib.sha256(video.read_bytes()).hexdigest())
+        return prediction()
+    with TestClient(create_app(settings, runner=runner, readiness=ready)) as client:
+        hashes = [terminal(client, upload(client, name, content).json()["id"])["sha256"]
+                  for name, content in (("a.mp4", original), ("renamed.mp4", original), ("a.mp4", changed))]
+    assert hashes == stored == [hashlib.sha256(item).hexdigest() for item in (original, original, changed)]
+    assert hashes[0] == hashes[1] != hashes[2]
+    with TestClient(create_app(settings, runner=runner, readiness=ready)) as client:
+        assert sorted(item["sha256"] for item in client.get("/api/history").json()["records"]) == sorted(hashes)
 
 
 def test_invalid_batch_identifier_is_rejected(settings):

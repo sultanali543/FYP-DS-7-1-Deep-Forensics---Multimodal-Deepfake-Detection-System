@@ -6,7 +6,7 @@ A React and Vite interface for local visual and audio deepfake screening. The li
 
 From the project root in PowerShell, run `cd frontend; npm run build:live; cd ..`, then `.\.venv\Scripts\python.exe -m backend`. This builds the live interface and serves it with the Python backend at http://127.0.0.1:8000. No frontend environment edits are needed. Confirm **Local model ready**, select an MP4, and click **Start analysis**. This uses the real local checkpoint. See the [complete guide](../backend/README.md).
 
-Live uploads are limited to 50 MiB, 60 seconds, 60 FPS, and 4K; 1080p is recommended. Results display actual frame coverage, separate channel scores and thresholds when available, model versions, and upload cleanup status. The selected source file gets a browser-only SHA-256 fingerprint before analysis. It is not a server-side evidence seal and is not included in the analysis report. The models remain experimental. Calibrated fusion, Grad-CAM images, server-side upload hashing, and digital signatures remain unavailable.
+Live uploads are limited to 50 MiB, 60 seconds, 60 FPS, and 4K; 1080p is recommended. Results display actual frame coverage, separate channel scores and thresholds when available, model versions, and upload cleanup status. The selected source file gets a browser-only SHA-256 fingerprint before analysis. The backend calculates its own SHA-256 from the uploaded bytes and shows it in the result and report; the two should match. Neither is a digital signature. The models remain experimental. Calibrated fusion, Grad-CAM images and digital signatures remain unavailable.
 
 ## Start the separate demo on Windows
 
@@ -110,7 +110,7 @@ Example completed response:
   },
   "audio": { "status": "not_implemented", "score": null },
   "evidence": [],
-  "sha256": null,
+  "sha256": "64 lowercase hexadecimal characters",
   "report_available": false
 }
 ```

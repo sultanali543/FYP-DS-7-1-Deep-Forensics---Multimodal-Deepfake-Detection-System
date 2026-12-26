@@ -17,7 +17,8 @@ CURRENT PROJECT STATUS
 - Frontend: React, JavaScript, CSS, and Vite; includes single and batch
   analysis screens, results, history, and dashboard views.
 - Backend: Python and FastAPI; accepts videos, runs available model inference,
-  and removes its temporary uploaded copy after analysis.
+  and removes its temporary uploaded copy after analysis. It records the SHA-256
+  fingerprint of each uploaded video in the result, history, and summary.
 - Final result: rules in backend/fusion.py use only EfficientNet-B4 (video) and
   RawNet2 (audio). FAKE if video >= 0.70 or audio >= 0.65. REAL if video < 0.35
   and audio < 0.30. Anything else, or a missing main score, is SUSPICIOUS.
@@ -31,8 +32,8 @@ CURRENT PROJECT STATUS
   rollback. The app uses it unless RawNet2 is installed and activated.
 - Audio experiments not used by the app: GPU LogMel CNN (trained) and LFCC-LCNN
   (no verified checkpoint).
-- Not built yet: calibrated decision thresholds, Grad-CAM, server-side SHA-256
-  hashing, and a server-generated PDF report.
+- Not built yet: calibrated decision thresholds, Grad-CAM, and a
+  server-generated PDF report.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.
 

@@ -64,14 +64,14 @@ class Jobs:
             raise ValueError("Refusing cleanup outside this server's upload directory.")
         shutil.rmtree(directory)
 
-    def submit(self, identifier, directory, source, batch_id=None):
+    def submit(self, identifier, directory, source, *, sha256, batch_id=None):
         with self.lock:
             self.records[identifier] = {
                 "id": identifier, "mode": "live", "scope": "visual_only",
                 "status": "queued", "stage": "queued", "source": source,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "audio": {"status": "not_implemented", "score": None},
-                "evidence": [], "sha256": None, "report_available": False,
+                "evidence": [], "sha256": sha256, "report_available": False,
                 "upload_deleted": False,
                 "batch_id": batch_id,
             }

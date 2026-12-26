@@ -68,3 +68,24 @@ def test_worker_adds_only_real_audio_scores(tmp_path, monkeypatch):
     assert result["status"] == "insufficient_evidence"
     assert result["scope"] == "multimodal"
     assert result["audio"]["score"] == 0.6
+
+
+@pytest.mark.parametrize("status,shown", [("complete", 1), ("insufficient_evidence", 0)])
+def test_heatmaps_reach_the_result_only_with_enough_face_evidence(tmp_path, monkeypatch, status, shown):
+    from ml import predict as visual_predict
+    from ml import predict_ffpp
+    run = tmp_path / "ffpp"
+    run.mkdir()
+    (run / "integration.json").write_text("{}")
+    (run / "best.pt").write_bytes(b"present")
+    monkeypatch.setattr(worker, "inspect_video", lambda _: {"duration": 2, "width": 320, "height": 240})
+    monkeypatch.setattr(visual_predict, "predict_video", lambda *_args, **_kwargs: {"status": status, "scope": "visual_only"})
+    monkeypatch.setattr(predict_ffpp, "predict_video_ffpp", lambda *_: {
+        "status": "complete", "score": 0.2, "evidence": [{"id": "grad-cam-1", "kind": "grad_cam"}]})
+    output = tmp_path / "result.json"
+    monkeypatch.setattr(sys, "argv", ["worker", "--video", "clip.mp4", "--output", str(output), "--run", str(tmp_path),
+                                      "--assets", str(tmp_path), "--audio-run", str(tmp_path / "audio"), "--ffpp-run", str(run)])
+    worker.main()
+    result = json.loads(output.read_text())
+    assert len(result["evidence"]) == shown
+    assert "evidence" not in result["visual_models"]["ffpp"]

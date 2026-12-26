@@ -1957,8 +1957,9 @@ main {
 }
 .evidence-thumbnail img {
   width:100%;
-  aspect-ratio:4/3;
-  object-fit:cover;
+  aspect-ratio:16/9;
+  object-fit:contain;
+  background:#0b1512;
   display:block;
 }
 .evidence-thumbnail>span:not(.image-failed) {
@@ -2998,4 +2999,32 @@ main {
     -webkit-print-color-adjust:exact;
     print-color-adjust:exact;
   }
+}
+
+.report-heatmaps {
+  margin:24px 0;
+}
+.report-heatmaps h3 {
+  margin-bottom:10px;
+  font-size:13px;
+}
+.report-heatmaps>div {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.report-heatmaps figure {
+  margin:0;
+  break-inside:avoid;
+}
+.report-heatmaps img {
+  display:block;
+  width:100%;
+  max-height:260px;
+  object-fit:contain;
+  print-color-adjust:exact;
+}
+.report-heatmaps figcaption,.report-heatmaps p {
+  margin-top:6px;
+  font-size:11px;
 }

@@ -32,8 +32,9 @@ CURRENT PROJECT STATUS
   rollback. The app uses it unless RawNet2 is installed and activated.
 - Audio experiments not used by the app: GPU LogMel CNN (trained) and LFCC-LCNN
   (no verified checkpoint).
-- Not built yet: calibrated decision thresholds, Grad-CAM, and a
-  server-generated PDF report.
+- Heatmaps: Grad-CAM for EfficientNet-B4 on its 4 highest-scoring frames, shown
+  with a new result and in the printable summary. They are not saved in history.
+- Not built yet: calibrated decision thresholds and a server-generated PDF report.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.
 
@@ -133,7 +134,9 @@ visual models against each other.
 
 - ResNet18: 84.3% balanced accuracy on 79 held-out DFDC sample videos.
 - EfficientNet-B4: 80.5% balanced accuracy on 200 held-out FF++ videos. It missed
-  31 of 100 fakes. It was trained on whole frames and one forgery type.
+  31 of 100 fakes. It was trained on whole frames and one forgery type. In a
+  22-video DFDC check it was close to chance, and its heatmaps were mostly off the
+  face. See ml/experiments/ffpp_b4_gradcam_focus_2026-12-26.md.
 - RawNet2: 4.62% equal error rate on all 71,237 ASVspoof 2019 LA evaluation clips.
   On a fixed 1,000-clip subset: 95.1% balanced accuracy, 34 of 500 fakes missed,
   15 of 500 real clips flagged.

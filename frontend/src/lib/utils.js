@@ -61,6 +61,11 @@ export function validateResult(result) {
   return result;
 }
 
+// Evidence images show the person's face, so exported files keep only frame details.
+export function exportRecord(record) {
+  return { ...record, evidence: (record.evidence || []).map(({ image_url, base_image_url, ...details }) => details) };
+}
+
 export function readHistory(storage) {
   try {
     const records = JSON.parse(storage.getItem('deep-forensics.history.v1') || '[]');

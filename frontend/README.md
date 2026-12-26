@@ -6,7 +6,7 @@ A React and Vite interface for local visual and audio deepfake screening. The li
 
 From the project root in PowerShell, run `cd frontend; npm run build:live; cd ..`, then `.\.venv\Scripts\python.exe -m backend`. This builds the live interface and serves it with the Python backend at http://127.0.0.1:8000. No frontend environment edits are needed. Confirm **Local model ready**, select an MP4, and click **Start analysis**. This uses the real local checkpoint. See the [complete guide](../backend/README.md).
 
-Live uploads are limited to 50 MiB, 60 seconds, 60 FPS, and 4K; 1080p is recommended. Results display actual frame coverage, separate channel scores and thresholds when available, model versions, and upload cleanup status. The selected source file gets a browser-only SHA-256 fingerprint before analysis. The backend calculates its own SHA-256 from the uploaded bytes and shows it in the result and report; the two should match. Neither is a digital signature. The models remain experimental. Calibrated fusion, Grad-CAM images and digital signatures remain unavailable.
+Live uploads are limited to 50 MiB, 60 seconds, 60 FPS, and 4K; 1080p is recommended. Results display actual frame coverage, separate channel scores and thresholds when available, model versions, and upload cleanup status. The selected source file gets a browser-only SHA-256 fingerprint before analysis. The backend calculates its own SHA-256 from the uploaded bytes and shows it in the result and report; the two should match. Neither is a digital signature. The models remain experimental. Calibrated fusion and digital signatures remain unavailable.
 
 ## Start the separate demo on Windows
 
@@ -40,7 +40,7 @@ Open **Batch analysis** from the dashboard or sidebar, select or drop up to 10 M
 
 In connected mode the browser keeps at most two submissions in flight and waits when the backend queue is full. The backend still runs one CPU inference job at a time and accepts up to three active jobs. This improves upload overlap and operator workflow, but does not increase model inference speed. Elapsed time appears beside completed live jobs. Uploaded backend copies are deleted after each analysis; original files stay on the user's computer. The active queue is lost on reload, but completed result summaries and batch IDs are saved in the local SQLite register and restored to the dashboard.
 
-No dataset or Python backend is needed for Demo mode. No model inference occurs. Scores are fixed fixtures and do not describe the selected video. Demo audio stays unavailable; the connected app can run the trained audio model. Browser SHA-256 calculation is available for a selected file. Grad-CAM generation, backend evidence sealing, digital signatures, and protected audit logging are not implemented.
+No dataset or Python backend is needed for Demo mode. No model inference occurs. Scores are fixed fixtures and do not describe the selected video. Demo audio stays unavailable; the connected app can run the trained audio model. Browser SHA-256 calculation is available for a selected file. Grad-CAM heatmaps appear only in the connected app. Backend evidence sealing, digital signatures, and protected audit logging are not implemented.
 
 ## Check the project
 
@@ -117,6 +117,6 @@ Example completed response:
 
 The numbers above illustrate a visual-only API response, not measured model performance. With usable audio, the backend also returns an `audio` score, verdict, threshold, and model version and sets `scope` to `multimodal`. These remain separate channel verdicts; no final combined verdict is calibrated. The frontend validates measured results instead of inventing a missing verdict. Error results should provide error or reason as a readable string. Missing source metadata is filled from the current upload.
 
-Evidence entries can provide id, image_url, caption, kind, and timestamp in seconds. The new inspector accepts same-origin paths or inline PNG/JPEG/WebP images. The current backend does not provide frame or spectrogram images. Grad-CAM images, if added later, should be described as attribution rather than proof of exact manipulation boundaries. A backend report button appears only when report_available is true in live mode.
+Evidence entries can provide id, image_url, caption, kind, and timestamp in seconds. The new inspector accepts same-origin paths or inline PNG/JPEG/WebP images. The backend provides Grad-CAM frame images right after an analysis, not for past sessions, and no spectrogram images. Describe Grad-CAM as attribution, not proof of exact manipulation boundaries. JSON exports drop the images because they show faces. A backend report button appears only when report_available is true in live mode.
 
 The browser report is an unsigned summary. It must not be represented as a signed forensic audit report. Live dashboard results use a local SQLite metadata archive; demo records use sessionStorage. Neither provides a protected chain of custody or user accounts. Demo scores must not be interpreted as model results.

@@ -57,7 +57,9 @@ The visual baseline samples up to 12 frames and requires at least four usable fa
 
 **Every accepted upload gets a SHA-256 fingerprint.** The server hashes the bytes as they arrive, before analysis, and saves the value in the result and local history even if the analysis fails. To check a file later, run `Get-FileHash "C:\path\to\video.mp4"` in PowerShell and compare; letter case does not matter. A match shows the file has the same bytes. It does not show that the video is genuine, and the saved record itself is not signed or tamper-proof. Results saved before this feature have no fingerprint.
 
-Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Grad-CAM images, digital signatures, and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
+**A completed result includes Grad-CAM heatmaps.** They cover the four highest-scoring frames of EfficientNet-B4 and come from the same pass as the score, so they do not change it. Red marks the regions that pushed that frame toward FAKE most. Colors are scaled within each frame, so a low-scoring frame can still show red. The images contain the person's face: they stay in server memory with the result until the app closes or 100 newer results replace it, and are never written to the history database or JSON export.
+
+Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Digital signatures and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
 
 ## Storage and cleanup
 

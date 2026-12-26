@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnalysisService, serviceConfig } from '../src/services/analysisService.js';
-import { validateVideo, validateLiveMetadata, validateResult, readHistory, writeHistory, MAX_FILE_SIZE } from '../src/lib/utils.js';
+import { exportRecord, validateVideo, validateLiveMetadata, validateResult, readHistory, writeHistory, MAX_FILE_SIZE } from '../src/lib/utils.js';
 
 test('connected build always uses the same-origin live backend; demos remain explicit', () => {
   assert.deepEqual(serviceConfig({ MODE: 'live', VITE_USE_MOCKS: 'true', VITE_API_BASE_URL: 'http://wrong' }), { useMocks: false, baseUrl: '/' });
@@ -138,6 +138,13 @@ test('multimodal results require a measured audio score', () => {
   assert.throws(() => validateResult(base), /incomplete audio result/);
   const result = { ...base, audio: { status: 'complete', score: 0.8, verdict: 'FAKE' } };
   assert.equal(validateResult(result), result);
+});
+
+test('exported JSON keeps heatmap details but never the face images', () => {
+  const record = { id: 'job', sha256: 'abc', evidence: [{ id: 'grad-cam-5', kind: 'grad_cam', score: 0.4, image_url: 'data:x', base_image_url: 'data:y' }] };
+  assert.deepEqual(exportRecord(record), { id: 'job', sha256: 'abc', evidence: [{ id: 'grad-cam-5', kind: 'grad_cam', score: 0.4 }] });
+  assert.equal(record.evidence[0].image_url, 'data:x');
+  assert.deepEqual(exportRecord({ id: 'failed' }).evidence, []);
 });
 
 test('aborted requests preserve AbortError for polling cleanup', async () => {

@@ -6,6 +6,8 @@ The [first completed CPU experiment](experiments/dfdc_sample_cpu_2026-11-06.md) 
 
 An [external stock-video diagnostic](experiments/external_video_44639_2026-11-06.md) reproduced a FAKE score of 0.994 on a Pixabay clip, raising a likely false-alarm concern. Its authenticity is not independently verified. A high score is not proof of manipulation, and external-video reliability needs further evaluation.
 
+The separate FF++ EfficientNet-B4 model has [Grad-CAM heatmaps](gradcam.py) and a [face-focus check](experiments/ffpp_b4_gradcam_focus_2026-12-26.md) of where its evidence falls.
+
 ## What is trained and why
 
 We compare two ImageNet-pretrained image encoders, **EfficientNet-B0** and **ResNet18**, with a small regularized logistic regression classifier. The encoder stays frozen. Only the classifier learns from DFDC labels. This is transfer learning with cached features, not end-to-end CNN fine-tuning.

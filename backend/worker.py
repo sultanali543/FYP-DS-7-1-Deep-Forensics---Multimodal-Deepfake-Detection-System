@@ -61,6 +61,9 @@ def main():
             except (OSError, ValueError, RuntimeError, KeyError, ImportError):
                 ffpp_result = {"status": "unavailable", "score": None,
                                "reason": "The FF++ model could not analyze this clip; the baseline result is still available."}
+        # A video without a clear face gets no verdict, so it gets no heatmaps either.
+        heatmaps = ffpp_result.pop("evidence", [])
+        result["evidence"] = heatmaps if result["status"] == "complete" else []
         result["visual_models"] = {"baseline": baseline or {"status": result["status"], "score": None},
                                   "ffpp": ffpp_result}
         from audio.active import checkpoint_path

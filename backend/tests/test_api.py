@@ -266,3 +266,14 @@ def test_result_history_is_bounded(tmp_path):
         assert client.get(f"/api/analyses/{identifiers[0]}").status_code == 404
         assert client.get(f"/api/analyses/{identifiers[-1]}").status_code == 200
         assert {item["id"] for item in client.get("/api/history").json()["records"]} == set(identifiers)
+
+
+def test_history_never_stores_face_or_speech_images(tmp_path):
+    from backend.history import AnalysisHistory
+    result = {"id": "DF-1", "created_at": "2026-12-26T10:00:00Z", "evidence": [{"image_url": "data:face"}],
+              "audio": {"status": "complete", "score": 0.4, "spectrogram_url": "data:speech"}}
+    history = AnalysisHistory(tmp_path / "history.sqlite3")
+    history.save(result)
+    saved, = history.all()
+    assert saved["evidence"] == [] and saved["audio"] == {"status": "complete", "score": 0.4}
+    assert result["audio"]["spectrogram_url"] == "data:speech"

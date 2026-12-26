@@ -32,6 +32,10 @@ To inspect the audio score alone:
 
 Dataset/source references: [official 2019 evaluation plan](https://www.asvspoof.org/asvspoof2019/asvspoof2019_evaluation_plan.pdf), [2021 challenge data policy](https://www.asvspoof.org/index2021.html), [community Parquet reupload](https://huggingface.co/datasets/Bisher/ASVspoof_2019_LA/tree/main/data).
 
+## Spectrogram
+
+After a completed audio score, the app shows a [spectrogram](spectrogram.py) of the decoded 16 kHz track: time from left to right, 0 to 8 kHz from bottom to top, and brightness from 80 dB below the loudest point up to that point. It uses 25 ms windows every 10 ms. It is a picture of the sound, not a model explanation: RawNet2 reads the raw waveform and never sees this image.
+
 ## RawNet2 (GPU-trained, optional active model)
 
 `audio/rawnet2.py` runs the RawNet2 checkpoint trained on the full ASVspoof 2019 LA training split. It reads the raw 16 kHz waveform in 64,600-sample windows (about 4 seconds) and averages the fake score. Output index 0 is fake; index 1 is real.

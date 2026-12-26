@@ -36,7 +36,9 @@ CURRENT PROJECT STATUS
   with a new result and in the printable summary. They are not saved in history.
 - Spectrogram: a picture of the analyzed audio, shown in the same places. It is
   not a model output and does not show why the audio score was given.
-- Not built yet: calibrated decision thresholds and a server-generated PDF report.
+- PDF report: open a completed result and choose Download report. It is unsigned.
+  Past sessions also have one, but without heatmaps and spectrogram.
+- Not built yet: calibrated decision thresholds and digital signatures.
 - Research artifacts and datasets are local and are not committed to Git.
 - Proposal templates are stored in docs/templates/ on the main branch.
 

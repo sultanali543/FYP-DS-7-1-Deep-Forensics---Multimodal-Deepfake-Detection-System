@@ -104,6 +104,7 @@ class Jobs:
             record = self.records[identifier]
             record["source"].update(prediction.pop("source_metadata", {}))
             record.update(prediction, stage="complete", upload_deleted=deleted,
+                          report_available=bool(prediction.get("status") == "complete" and prediction.get("final")),
                           elapsed_seconds=round(time.monotonic() - started, 2))
             if not deleted:
                 record["cleanup_warning"] = "The uploaded copy could not be deleted. Close the app and check data/backend/temporary."

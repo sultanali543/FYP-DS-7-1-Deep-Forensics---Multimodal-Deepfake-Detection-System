@@ -89,7 +89,7 @@ The backend allows localhost and 127.0.0.1 on development port 5173 through CORS
 | GET /api/history | Saved local result summaries for the live dashboard |
 | POST /api/analyses | Multipart file and optional batch_id; returns a string id and status queued |
 | GET /api/analyses/{id} | Returns id, scope, status, stage, and completed results |
-| GET /api/analyses/{id}/report | Reserved for later; currently unavailable and report_available is false |
+| GET /api/analyses/{id}/report | Unsigned PDF report, available when report_available is true |
 
 The live build uses same-origin API requests and is separate from the default demo build. Supported statuses are queued, running, complete, failed, and insufficient_evidence. Demo stages are queued, validating, extracting, analyzing, and reporting. The actual backend uses queued and analyzing, with validation, face extraction, and prediction grouped under analyzing. Unknown running stages use a generic processing label. The frontend stops polling on completion, failure, insufficient evidence, or navigation away. Returning to upload stops monitoring; it does not cancel a real server job.
 
@@ -119,4 +119,4 @@ The numbers above illustrate a visual-only API response, not measured model perf
 
 Evidence entries can provide id, image_url, caption, kind, and timestamp in seconds. The new inspector accepts same-origin paths or inline PNG/JPEG/WebP images. The backend provides Grad-CAM frame images right after an analysis, not for past sessions. A completed audio result has its spectrogram in audio.spectrogram_url under the same rule. Describe Grad-CAM as attribution, not proof of exact manipulation boundaries. JSON exports drop these images because they show the person's face and speech. A backend report button appears only when report_available is true in live mode.
 
-The browser report is an unsigned summary. It must not be represented as a signed forensic audit report. Live dashboard results use a local SQLite metadata archive; demo records use sessionStorage. Neither provides a protected chain of custody or user accounts. Demo scores must not be interpreted as model results.
+The PDF report and the browser summary are unsigned. They must not be represented as a signed forensic audit report. Live dashboard results use a local SQLite metadata archive; demo records use sessionStorage. Neither provides a protected chain of custody or user accounts. Demo scores must not be interpreted as model results.

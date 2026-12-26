@@ -1758,7 +1758,7 @@ main {
   border-radius:15px;
   padding:0;
   background:#fff;
-  color:var(--ink);
+  color:#14251f;
   box-shadow:0 30px 100px #102b2640;
   overflow:auto;
 }

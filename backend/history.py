@@ -34,6 +34,11 @@ class AnalysisHistory:
                 (summary["id"], summary["created_at"], summary.get("batch_id"), payload),
             )
 
+    def get(self, identifier):
+        with self._connect() as connection:
+            row = connection.execute("SELECT result_json FROM analyses WHERE id = ?", (identifier,)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def all(self):
         with self._connect() as connection:
             rows = connection.execute("SELECT result_json FROM analyses ORDER BY created_at DESC, id DESC").fetchall()

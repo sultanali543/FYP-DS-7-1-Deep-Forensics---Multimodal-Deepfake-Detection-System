@@ -1,5 +1,6 @@
 """Local-only FastAPI application. Run with one Uvicorn worker."""
 from contextlib import asynccontextmanager
+import hashlib
 import json
 import re
 
@@ -156,7 +157,8 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
                 if file.size is not None and file.size > settings.max_bytes:
                     raise HTTPException(413, LIMIT_MESSAGE)
                 identifier, directory = jobs.new_upload()
-                size, header = 0, b""
+                # Hash the exact bytes received, so the fingerprint outlives the deleted copy.
+                size, header, digest = 0, b"", hashlib.sha256()
                 with (directory / "video.mp4").open("wb") as target:
                     while chunk := await file.read(1024 * 1024):
                         size += len(chunk)
@@ -164,12 +166,14 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
                             raise HTTPException(413, LIMIT_MESSAGE)
                         if not header:
                             header = chunk[:12]
+                        digest.update(chunk)
                         target.write(chunk)
                 if not size:
                     raise HTTPException(400, "This video is empty. Choose another MP4.")
                 if len(header) < 12 or header[4:8] != b"ftyp":
                     raise HTTPException(415, "The file contents are not a supported MP4. Renaming a file is not enough.")
-            jobs.submit(identifier, directory, {"kind": "upload", "name": name, "size": size, "duration": None}, batch_id=batch_id)
+            jobs.submit(identifier, directory, {"kind": "upload", "name": name, "size": size, "duration": None},
+                        sha256=digest.hexdigest(), batch_id=batch_id)
             submitted = True
             return {"id": identifier, "status": "queued"}
         except StarletteHTTPException as error:

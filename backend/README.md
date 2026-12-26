@@ -1,6 +1,6 @@
 # Connected local application
 
-The React frontend sends real videos to a Python FastAPI backend. It runs the trained face-crop visual baseline, the optional FF++ EfficientNet-B4 full-frame experiment when installed, and, when available, the selected ASVspoof 2019 LA audio model (RawNet2 or the log-mel baseline). Every model result stays separate; there is no fused fraud score.
+The React frontend sends real videos to a Python FastAPI backend. It runs the trained face-crop visual baseline, the optional FF++ EfficientNet-B4 full-frame experiment when installed, and, when available, the selected ASVspoof 2019 LA audio model (RawNet2 or the log-mel baseline). Every model score is shown. The final result comes from `backend/fusion.py`, which uses only EfficientNet-B4 and RawNet2.
 
 ## Run it on Windows
 
@@ -51,6 +51,8 @@ Use an MP4 up to **50 MiB**, **60 seconds**, **60 FPS**, and **4K** (at most 384
 
 The visual baseline samples up to 12 frames and requires at least four usable face crops. **Insufficient visual evidence** has no visual verdict or score, though a usable audio track may still yield a separate audio signal. An unreadable video, timeout, or missing visual model is an error, never a fake result or an automatic demo fallback.
 
+**The final result uses the proposal's preliminary bands.** FAKE when B4 is at least 0.70 or RawNet2 is at least 0.65. REAL when B4 is below 0.35 and RawNet2 is below 0.30. Everything else is SUSPICIOUS, including a missing main score or no audio track. The ResNet18 and log-mel baselines never affect it. The bands must still be calibrated on validation data. A strong score from one main model is enough for FAKE, so a false alarm by either model reaches the final result.
+
 **REAL and FAKE are experimental model predictions.** Neither score is a calibrated probability of manipulation, identity fraud, or bank eligibility. False alarms and missed fakes remain possible. The visual model's [baseline report](../ml/experiments/dfdc_sample_cpu_2026-11-06.md) and [external-video diagnostic](../ml/experiments/external_video_44639_2026-11-06.md) describe its limits. The [audio robustness report](../audio/experiments/asvspoof2019_la_robustness_2026-11-12.md) includes an independent official-data subset; the new candidate was not activated because its genuine false alarms increased. Representative compressed banking-video evaluation is still needed. Connecting models does not improve their measured accuracy.
 
 Audio detection is available when its trained local artifact is present. A missing or unusable audio track yields no audio score. Grad-CAM images, uploaded-video hashing, digital signatures, and protected audit logging remain unavailable. Browser reports are unsigned summaries, not certified forensic reports.
@@ -71,6 +73,7 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | `backend/jobs.py` | Bounded queue, one CPU worker, timeout, cleanup, result storage |
 | `backend/history.py` | Local SQLite metadata archive for dashboard and batch history |
 | `backend/worker.py` | Decoded-video checks and calling the existing predictor |
+| `backend/fusion.py` | Final REAL / SUSPICIOUS / FAKE rules |
 | `backend/config.py` | Local paths and resource limits |
 | `backend/__main__.py` | Startup checks, local port, browser opening |
 | `frontend/src/services/analysisService.js` | Frontend health check, upload, status polling |

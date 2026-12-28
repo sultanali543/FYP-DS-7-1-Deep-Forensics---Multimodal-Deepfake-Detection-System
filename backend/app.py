@@ -21,6 +21,7 @@ from .jobs import Jobs, run_prediction
 from .report import build_report
 
 AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
+FFPP_VERSIONS = {"ffpp-efficientnet-b4", "ffpp-efficientnet-b4-faces"}
 LIMIT_MESSAGE = "This upload exceeds the 50 MB prototype limit."
 
 
@@ -49,7 +50,7 @@ def model_readiness(settings):
             checkpoint = settings.ffpp_run / "best.pt"
             if file_sha256(checkpoint) != integration["checkpoint_sha256"]:
                 raise ValueError("FF++ checkpoint checksum mismatch")
-            if integration.get("format_version") != 1 or integration.get("model_version") != "ffpp-efficientnet-b4":
+            if integration.get("format_version") != 1 or integration.get("model_version") not in FFPP_VERSIONS:
                 raise ValueError("FF++ checkpoint registration is incompatible")
             ffpp = {"ffpp_ready": True, "ffpp_model_version": integration["model_version"]}
         except (OSError, ValueError, KeyError):

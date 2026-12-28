@@ -4,6 +4,15 @@ from pathlib import Path
 from audio.active import selected_audio_run
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def selected_ffpp_run(root):
+    """Prefer the face-crop EfficientNet-B4 once it is registered; else the full-frame one."""
+    runs = Path(root) / "data/runs"
+    faces = runs / "ffpp_b4_faces"
+    return faces if (faces / "integration.json").is_file() else runs / "ffpp_b4"
+
+
 MAX_VIDEO_SECONDS = 60
 MAX_VIDEO_PIXELS = 3840 * 2160
 MAX_VIDEO_FRAMES = 3600
@@ -12,7 +21,7 @@ MAX_VIDEO_FRAMES = 3600
 @dataclass(frozen=True)
 class Settings:
     run: Path = ROOT / "data/runs/cpu_baseline"
-    ffpp_run: Path = ROOT / "data/runs/ffpp_b4"
+    ffpp_run: Path = field(default_factory=lambda: selected_ffpp_run(ROOT))
     audio_run: Path = field(default_factory=lambda: selected_audio_run(ROOT))
     assets: Path = ROOT / "data/assets"
     temporary: Path = ROOT / "data/backend/temporary"

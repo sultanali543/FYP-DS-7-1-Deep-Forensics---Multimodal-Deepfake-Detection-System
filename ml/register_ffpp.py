@@ -15,6 +15,19 @@ def register(run):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     if not isinstance(checkpoint.get("model"), dict) or "classifier.1.weight" not in checkpoint["model"]:
         raise ValueError("This file does not look like a trained EfficientNet-B4 best.pt checkpoint.")
+    settings = checkpoint.get("settings", {})
+    if settings.get("input") == "face_crop":
+        integration = {
+            "format_version": 1, "model_version": checkpoint["model_version"],
+            "checkpoint_sha256": file_sha256(checkpoint_path), "epoch": int(checkpoint["epoch"]),
+            "best_validation_balanced_accuracy": checkpoint["best_balanced_accuracy"],
+            "training_data": f"FaceForensics++ {settings['compression']} / {', '.join(settings['manipulations'])}",
+            "frames": settings["frames"], "image_size": settings["image_size"],
+            "threshold": checkpoint["threshold"], "validation_bands": checkpoint["bands"],
+            "inference_method": "mean of face-crop probabilities",
+        }
+        (run / "integration.json").write_text(json.dumps(integration, indent=2), encoding="utf-8")
+        return integration
     if int(checkpoint.get("settings", {}).get("frames", 8)) != 8 or int(checkpoint.get("settings", {}).get("image_size", 300)) != 300:
         raise ValueError("Expected an 8-frame, 300-pixel FF++ training checkpoint.")
     integration = {

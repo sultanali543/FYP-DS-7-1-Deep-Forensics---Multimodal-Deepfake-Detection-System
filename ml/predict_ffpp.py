@@ -1,4 +1,8 @@
-"""CPU inference adapter for the optional FaceForensics++ EfficientNet-B4 run."""
+"""CPU inference for the FaceForensics++ EfficientNet-B4 runs.
+
+A checkpoint trained by train_ffpp_faces.py scores face crops; the first one, from
+train_ffpp.py, scores full frames. The checkpoint's own settings decide which.
+"""
 from pathlib import Path
 
 import cv2
@@ -8,16 +12,28 @@ from PIL import Image
 from torch import nn
 from torchvision import models, transforms
 
+from .common import DEFAULT_ASSETS
 from .gradcam import evidence_item, score_with_heatmaps
 
 HEATMAP_FRAMES = 4  # highest-scoring frames shown as evidence
 MODEL_FRAMES, IMAGE_SIZE = 8, 300
 
 
+def uses_faces(checkpoint):
+    return checkpoint.get("settings", {}).get("input") == "face_crop"
+
+
 def load_ffpp(run, cpu_threads=2):
+    """Load a full-frame checkpoint."""
     checkpoint = torch.load(Path(run) / "best.pt", map_location="cpu", weights_only=False)
+    if uses_faces(checkpoint):
+        raise ValueError("This checkpoint expects face crops, not full frames.")
+    return build_network(checkpoint, cpu_threads)
+
+
+def build_network(checkpoint, cpu_threads=2):
     settings = checkpoint.get("settings", {})
-    if int(settings.get("frames", 8)) != MODEL_FRAMES or int(settings.get("image_size", 300)) != IMAGE_SIZE:
+    if not uses_faces(checkpoint) and (int(settings.get("frames", 8)) != MODEL_FRAMES or int(settings.get("image_size", 300)) != IMAGE_SIZE):
         raise ValueError("Unsupported FF++ inference settings; expected 8 frames at 300 pixels.")
     torch.set_num_threads(cpu_threads)
     model = models.efficientnet_b4(weights=None)
@@ -60,9 +76,45 @@ def score_frames(model, frames):
     return score_with_heatmaps(model, batch)
 
 
-def predict_video_ffpp(run, video, cpu_threads=2):
+def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS):
+    """Crop, normalize and average exactly as training and validation did."""
+    from .faces import FaceCropper, ensure_detector
+    from .train_ffpp_faces import MODEL_VERSION, to_tensor
+
+    settings, threshold = checkpoint["settings"], float(checkpoint["threshold"])
+    if checkpoint.get("model_version") != MODEL_VERSION or not 0 < threshold < 1:
+        raise ValueError("Unsupported face-crop checkpoint.")
+    crops, _ = FaceCropper(settings["face"], ensure_detector(assets)).sample_video(video)
+    base = {"model_name": "FF++ EfficientNet-B4", "model_version": MODEL_VERSION, "method": "face_crop"}
+    if len(crops) < settings["face"]["min_usable_frames"]:
+        return {**base, "status": "unavailable", "score": None, "frames_scored": len(crops),
+                "reason": "Too few frames show one clear face for the EfficientNet-B4 model.", "evidence": []}
+    model, scores, heatmaps = build_network(checkpoint, cpu_threads), [], []
+    for start in range(0, len(crops), 8):
+        part_scores, part_maps = score_with_heatmaps(model, torch.stack([to_tensor(item["image"]) for item in crops[start:start + 8]]))
+        scores.extend(part_scores)
+        heatmaps.extend(part_maps)
+    probabilities = np.array(scores)
+    score = float(probabilities.mean())
+    if not np.isfinite(score):
+        raise ValueError("The FF++ model produced an invalid score.")
+    strongest = sorted(np.argsort(-probabilities, kind="stable")[:HEATMAP_FRAMES])
+    return {
+        **base, "status": "complete", "score": score, "verdict": "FAKE" if score >= threshold else "REAL",
+        "threshold": threshold, "frames_scored": len(crops),
+        "training_data": f"FaceForensics++ {settings['compression']} / {', '.join(settings['manipulations'])}",
+        "warning": "Experimental FF++ model. Face-crop score; not bank-KYC validated.",
+        "evidence": [evidence_item(crops[i]["image"], heatmaps[i], probabilities[i], crops[i]["frame_index"], crops[i]["timestamp"])
+                     for i in strongest],
+    }
+
+
+def predict_video_ffpp(run, video, cpu_threads=2, assets=DEFAULT_ASSETS):
+    checkpoint = torch.load(Path(run) / "best.pt", map_location="cpu", weights_only=False)
+    if uses_faces(checkpoint):
+        return predict_faces(checkpoint, video, cpu_threads, assets)
     threshold = 0.5
-    model = load_ffpp(run, cpu_threads)
+    model = build_network(checkpoint, cpu_threads)
     frames = sample_frames(video)
     probabilities, heatmaps = score_frames(model, frames)
     score = float(np.mean(probabilities))

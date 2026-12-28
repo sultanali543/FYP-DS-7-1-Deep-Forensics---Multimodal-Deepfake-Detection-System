@@ -45,7 +45,7 @@ The workflow keeps a single archive, small face images, cached vectors, and a mo
 
 Open the project folder. Python 3.13.3 on Windows 11 was used to verify this setup. The pinned CPU PyTorch wheels need a supported 64-bit Python version.
 
-1. Follow the one-time setup commands in the root `README.txt`. They create `.venv`, install the tested packages, and download the small pretrained assets. This step does not train a deepfake classifier.
+1. Follow the one-time setup commands in the root `README.md`. They create `.venv`, install the tested packages, and download the small pretrained assets. This step does not train a deepfake classifier.
 2. From the project root, run `.\.venv\Scripts\python.exe -m ml run --source "C:\path\to\train_sample_videos.zip"` with your DFDC training ZIP path.
 3. Keep the laptop plugged in. The program prints progress, reuses valid crop/feature caches, compares both encoders on validation videos, saves the selected model, and evaluates the held-out test split.
 4. Read the report in `data/runs/cpu_baseline/test_metrics.json` and the matching `test_evaluation.png`. Check balanced accuracy, AUC, fake recall, false alarms on real clips, and how many videos were analyzable.

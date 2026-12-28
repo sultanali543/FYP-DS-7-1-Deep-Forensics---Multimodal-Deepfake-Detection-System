@@ -1,0 +1,200 @@
+# Deep Forensics
+
+**Multimodal deepfake detection for recorded bank Video-KYC clips.**
+
+Deep Forensics checks a short video in two ways: one model looks at the picture and another listens to the voice. It then gives a single result, **REAL**, **SUSPICIOUS** or **FAKE**, with the evidence behind it. Everything runs on your own computer, and no GPU is needed to analyze a video.
+
+> [!WARNING]
+> This is a final-year research prototype. Its scores are not proof of fraud, and it has not been tested on real bank KYC videos. Do not use it to approve or reject a customer.
+
+## Features
+
+- **Video and audio analysis:** EfficientNet-B4 for the picture and RawNet2 for the voice.
+- **One final result:** simple rules combine both scores. An unclear or missing score gives SUSPICIOUS, never REAL.
+- **Visual evidence:** Grad-CAM heatmaps show which areas pushed a frame's score toward fake.
+- **Audio evidence:** a spectrogram shows the sound that was analyzed.
+- **File fingerprint:** a SHA-256 hash identifies the exact video that was checked.
+- **PDF report:** the result, scores, fingerprint, heatmaps and spectrogram in one download.
+- **Single and batch modes:** analyze one video, or queue up to 10.
+- **Dashboard and history:** past results stay available after a restart.
+- **Privacy:** the app deletes its copy of each video after analysis and never saves face or voice images in history.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[MP4 video] --> B[FastAPI backend<br/>file checks and SHA-256]
+    B --> C[EfficientNet-B4<br/>8 full frames]
+    B --> D[RawNet2<br/>16 kHz audio]
+    B --> E[ResNet18 baseline<br/>face crops]
+    C --> F[Decision rules]
+    D --> F
+    F --> G[REAL / SUSPICIOUS / FAKE]
+    G --> H[Results page and PDF report]
+    C -. Grad-CAM heatmaps .-> H
+    D -. spectrogram .-> H
+    E -. comparison only .-> H
+```
+
+| Final result | When it is given |
+| --- | --- |
+| **FAKE** | Video score is 0.70 or higher, **or** audio score is 0.65 or higher |
+| **REAL** | Video score is below 0.35 **and** audio score is below 0.30 |
+| **SUSPICIOUS** | Anything else, including a missing score |
+
+These limits come from the project proposal and are **not calibrated yet**. If the app cannot find a clear face in enough frames, it gives no final result.
+
+## Model results
+
+Each model was tested on different data unless noted, so do not compare the video models with each other.
+
+| Model | Role | Test data | Result |
+| --- | --- | --- | --- |
+| **EfficientNet-B4** | Main video model | 200 held-out FaceForensics++ videos | 80.5% balanced accuracy; missed 31 of 100 fakes |
+| **RawNet2** | Main audio model | All 71,237 ASVspoof 2019 LA evaluation clips | 4.62% equal error rate |
+| **RawNet2** | Main audio model | Fixed set of 1,000 of those clips | 95.1% balanced accuracy; missed 34 of 500 fakes, flagged 15 of 500 real clips |
+| ResNet18 | Video baseline, comparison only | 79 held-out DFDC sample videos | 84.3% balanced accuracy |
+| Log-mel classifier | Audio baseline, used only if RawNet2 is not active | Same 1,000 clips | 84.0% balanced accuracy; missed 152 of 500 fakes, flagged 8 of 500 real clips |
+
+### Known limits
+
+- **EfficientNet-B4 does not transfer well yet.** It was trained on whole frames and one forgery type. In a [22-video check on DFDC](ml/experiments/ffpp_b4_gradcam_focus_2026-12-26.md) it was close to chance, and its heatmaps were mostly off the face.
+- **RawNet2 learned from clean studio speech.** It has not been validated on phone or WhatsApp audio.
+- **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings.
+
+## Project status
+
+| Done | Still to do |
+| --- | --- |
+| Video and audio models in one app | Test both models together on FakeAVCeleb |
+| Final decision rules | Calibrate the decision limits on validation data |
+| SHA-256, Grad-CAM and spectrogram | Retrain EfficientNet-B4 on face crops and more forgery types |
+| PDF report, batch mode and history | Digitally sign the report |
+
+## Run the app
+
+These commands are for Windows PowerShell, starting in the project folder. For a new computer, finish the [first-time setup](#first-time-setup) first.
+
+```powershell
+cd frontend
+npm run build:live
+cd ..
+.\.venv\Scripts\python.exe -m backend --check
+.\.venv\Scripts\python.exe -m backend
+```
+
+`--check` lists the installed models. The last command opens <http://127.0.0.1:8000>.
+
+1. Choose **Single analysis** or **Batch analysis**.
+2. Select an MP4 of up to 50 MB and 60 seconds, with one clearly visible face.
+3. Click **Start analysis**. A 10-second clip takes about 30 seconds on the development laptop.
+4. Review the result, then click **Download report** for the PDF.
+
+Keep PowerShell open while you use the app. Press **Ctrl+C** to stop it.
+
+## First-time setup
+
+You need Python (developed with 3.13) and Node.js 20.19+ or 22.12+.
+
+**1. Get the code and install the packages**
+
+```powershell
+git clone https://github.com/sultanali543/FYP-DS-7-1-Deep-Forensics---Multimodal-Deepfake-Detection-System.git deep-forensics
+cd deep-forensics
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r ml\requirements-torch-cpu.txt
+.\.venv\Scripts\python.exe -m pip install -r ml\requirements-lock.txt
+.\.venv\Scripts\python.exe -m ml setup-assets
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r audio\requirements.txt
+cd frontend
+npm ci
+cd ..
+```
+
+**2. Copy the trained models**
+
+Model weights and datasets are not on GitHub. Copy them from a team laptop or the training server:
+
+| Model | Files | Copy into | Needed? |
+| --- | --- | --- | --- |
+| ResNet18 baseline | `model.pt`, `training_summary.json` | `data\runs\cpu_baseline\` | Yes, the app needs it to start an analysis |
+| EfficientNet-B4 | `best.pt` | `data\runs\ffpp_b4\` | For a REAL result |
+| RawNet2 | Whole folder, [listed here](audio/README.md#rawnet2-gpu-trained-optional-active-model) | `data\runs\audio_rawnet2\` | For a REAL result |
+| Audio baseline | `model.joblib`, `training_summary.json` | `data\runs\audio_baseline\` | Optional |
+
+If EfficientNet-B4 downloads as `best.pt.zip`, rename it to `best.pt`. Do not extract it.
+
+**3. Register the two main models**
+
+```powershell
+.\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2
+```
+
+Restart the app after you install or switch a model.
+
+## Useful commands
+
+**Run all tests**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest audio/tests backend/tests ml/tests -q
+cd frontend
+npm test
+```
+
+**Score one video without the app**
+
+```powershell
+.\.venv\Scripts\python.exe -m ml predict --video "C:\path\to\video.mp4"
+.\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_rawnet2 --video "C:\path\to\video.mp4"
+```
+
+The first command uses the ResNet18 baseline, the second uses RawNet2.
+
+**Switch back to the audio baseline**
+
+```powershell
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_baseline
+```
+
+**Train the ResNet18 baseline** from a DFDC sample archive
+
+```powershell
+.\.venv\Scripts\python.exe -m ml run --source "C:\path\to\train_sample_videos.zip"
+```
+
+**Open the interface demo**, which shows fixed sample results and runs no model
+
+```powershell
+cd frontend
+$env:VITE_USE_MOCKS = "true"
+npm run dev -- --open
+```
+
+Use a new PowerShell window for the real app afterwards, so the demo setting does not carry over.
+
+## Project structure
+
+| Folder | Contents | Guide |
+| --- | --- | --- |
+| `frontend/` | React and Vite interface | [Frontend guide](frontend/README.md) |
+| `backend/` | FastAPI server, queue, decision rules, history and PDF report | [Backend guide](backend/README.md) |
+| `ml/` | Video models, Grad-CAM, training and evaluation | [Video model guide](ml/README.md) |
+| `audio/` | Audio models, spectrogram, training and evaluation | [Audio model guide](audio/README.md) |
+| `docs/` | Experiment notes, proposal and presentation templates | |
+| `data/` | Local datasets and model weights, not on GitHub | |
+
+**Built with:** Python, PyTorch, OpenCV, scikit-learn, FastAPI, SQLite, React and Vite.
+
+**Datasets:** [FaceForensics++](https://github.com/ondyari/FaceForensics), [DFDC](https://ai.meta.com/datasets/dfdc/) and [ASVspoof 2019 LA](https://www.asvspoof.org/index2019.html). Each has its own terms of use.
+
+## Team
+
+| Member | Main area |
+| --- | --- |
+| [Choudhary Mubashir](https://github.com/choudharymubashir11) | Audio models and web app |
+| [Sultan](https://github.com/sultanali543) | Video model training |
+
+Final Year Project, BS Data Science.

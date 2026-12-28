@@ -17,7 +17,7 @@ from audio.active import checkpoint_path
 from ml.common import file_sha256
 from .config import Settings
 from .fusion import combine
-from .jobs import Jobs, run_prediction
+from .jobs import Jobs, WarmRunner
 from .report import build_report
 
 AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
@@ -108,13 +108,13 @@ class UploadGuard:
         await self.app(scope, bounded_receive, send)
 
 
-def create_app(settings=None, *, runner=run_prediction, readiness=model_readiness):
+def create_app(settings=None, *, runner=None, readiness=model_readiness):
     settings = settings or Settings()
 
     @asynccontextmanager
     async def lifespan(app):
         app.state.model = readiness(settings)
-        app.state.jobs = Jobs(settings, runner)
+        app.state.jobs = Jobs(settings, runner or WarmRunner())
         yield
         app.state.jobs.close()
 
@@ -135,6 +135,17 @@ def create_app(settings=None, *, runner=run_prediction, readiness=model_readines
     @app.get("/api/history")
     def history(request: Request):
         return {"records": [upgrade_record(record) for record in request.app.state.jobs.history.all()]}
+
+    @app.post("/api/warmup", status_code=202)
+    def warmup(request: Request):
+        """Load the model libraries before a call clip arrives, so its result is faster."""
+        if not request.app.state.model["ready"]:
+            raise HTTPException(503, request.app.state.model["reason"])
+        try:
+            request.app.state.jobs.warm()
+        except OSError as error:
+            raise HTTPException(503, "The analysis worker could not be started early.") from error
+        return {"status": "warming"}
 
     @app.post("/api/analyses", status_code=202)
     async def upload(request: Request):

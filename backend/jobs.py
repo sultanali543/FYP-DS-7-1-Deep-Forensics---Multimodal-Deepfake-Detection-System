@@ -20,20 +20,81 @@ from .history import AnalysisHistory
 logger = logging.getLogger(__name__)
 
 
-def run_prediction(video, directory, settings):
-    output = directory / "prediction.json"
-    subprocess.run(
-        [sys.executable, "-m", "backend.worker", "--video", str(video),
-         "--output", str(output), "--run", str(settings.run), "--assets", str(settings.assets),
-         "--audio-run", str(settings.audio_run), "--ffpp-run", str(settings.ffpp_run)],
-        cwd=ROOT, check=True, timeout=settings.timeout_seconds,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+def worker_arguments(video, output, settings):
+    return ["--video", str(video), "--output", str(output), "--run", str(settings.run),
+            "--assets", str(settings.assets), "--audio-run", str(settings.audio_run),
+            "--ffpp-run", str(settings.ffpp_run)]
+
+
+def read_prediction(output):
     result = json.loads(output.read_text(encoding="utf-8"))
     if result.get("status") not in {"complete", "insufficient_evidence", "failed"}:
         raise ValueError("The prediction worker returned an invalid result.")
     return result
+
+
+def run_prediction(video, directory, settings):
+    output = directory / "prediction.json"
+    subprocess.run(
+        [sys.executable, "-m", "backend.worker", *worker_arguments(video, output, settings)],
+        cwd=ROOT, check=True, timeout=settings.timeout_seconds,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    return read_prediction(output)
+
+
+class WarmRunner:
+    """Run each prediction in its own process, using one started early when there is one.
+
+    Loading PyTorch takes longer than scoring a short clip. A call check cannot wait
+    for that, so warm() starts a worker that loads the libraries and then waits.
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.standby = None
+
+    def warm(self):
+        with self.lock:
+            if self.standby is None or self.standby.poll() is not None:
+                self.standby = subprocess.Popen(
+                    [sys.executable, "-m", "backend.worker", "--wait"], cwd=ROOT, text=True, encoding="utf-8",
+                    stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def _take(self):
+        with self.lock:
+            process, self.standby = self.standby, None
+        return process if process is not None and process.poll() is None else None
+
+    def __call__(self, video, directory, settings):
+        process = self._take()
+        if process is None:
+            return run_prediction(video, directory, settings)
+        output = directory / "prediction.json"
+        try:
+            process.communicate(json.dumps(worker_arguments(video, output, settings)) + "\n",
+                                timeout=settings.timeout_seconds)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise
+        except OSError:  # The idle worker closed just before it received this job.
+            process.kill()
+            process.wait()
+            return run_prediction(video, directory, settings)
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, "backend.worker")
+        if not output.is_file():  # Windows hides a write to a worker that has just closed.
+            return run_prediction(video, directory, settings)
+        return read_prediction(output)
+
+    def close(self):
+        process = self._take()
+        if process is not None:
+            process.kill()
+            process.communicate()
 
 
 class Jobs:
@@ -76,6 +137,12 @@ class Jobs:
                 "batch_id": batch_id,
             }
         self.pool.submit(self._analyze, identifier, directory)
+
+    def warm(self):
+        """Prepare for a check that is about to arrive. Test runners have nothing to prepare."""
+        prepare = getattr(self.runner, "warm", None)
+        if prepare is not None:
+            prepare()
 
     def get(self, identifier):
         with self.lock:
@@ -120,6 +187,9 @@ class Jobs:
 
     def close(self):
         self.pool.shutdown(wait=True)
+        stop = getattr(self.runner, "close", None)
+        if stop is not None:
+            stop()
         # There should be no uploads left. rmdir avoids recursive deletion here.
         try:
             self.directory.rmdir()

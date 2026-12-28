@@ -10,7 +10,7 @@ function wait(ms, signal) {
   });
 }
 
-export async function runBatch(items, { service, scenario, batchId, onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000 }) {
+export async function runBatch(items, { service, scenario, batchId, onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000, sleep = wait }) {
   let next = 0;
   const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
     while (next < items.length && !signal?.aborted) {
@@ -26,7 +26,7 @@ export async function runBatch(items, { service, scenario, batchId, onUpdate, on
           catch (error) {
             if (error.status !== 429 || Date.now() >= queueDeadline) throw error;
             onUpdate(item.id, { status: 'waiting', error: 'Backend queue full; waiting for a free slot.' });
-            await wait(retryDelay, signal);
+            await sleep(retryDelay, signal);
             onUpdate(item.id, { status: 'uploading', error: null });
           }
         }
@@ -41,7 +41,7 @@ export async function runBatch(items, { service, scenario, batchId, onUpdate, on
             break;
           }
           onUpdate(item.id, { status: data.status, stage: data.stage });
-          await wait(pollDelay, signal);
+          await sleep(pollDelay, signal);
         }
       } catch (error) {
         if (error.name === 'AbortError') return;

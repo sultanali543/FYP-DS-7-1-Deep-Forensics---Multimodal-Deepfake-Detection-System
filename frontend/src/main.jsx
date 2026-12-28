@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './styles.css';
 import './command-center.css';
 import './dashboard.css';
+import './call-analysis.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode><App /></React.StrictMode>,

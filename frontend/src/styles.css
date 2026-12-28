@@ -179,7 +179,7 @@ nav {
   font-size:12px;
   text-align:left;
 }
-.nav-item>svg:last-child,.nav-count {
+.nav-item>svg+svg,.nav-count {
   margin-left:auto;
 }
 .nav-item:hover:not(:disabled) {
@@ -2539,7 +2539,7 @@ main {
     font-size:11px;
     gap:8px;
   }
-  .nav-item>svg:last-child {
+  .nav-item>svg+svg {
     display:none;
   }
   .nav-item.active {

@@ -39,6 +39,12 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
       return data.records.map((record) => validateResult({ ...record, mode: 'live' }))
         .filter((record) => record.source && typeof record.source.name === 'string');
     },
+    // Only makes the next check faster, so a failure here is never an analysis error.
+    async warmUp() {
+      if (useMocks) return false;
+      try { await request(`${api}/api/warmup`, { method: 'POST' }); return true; }
+      catch { return false; }
+    },
     async createAnalysis(file, { scenario = 'fake', source, batchId, signal } = {}) {
       signal?.throwIfAborted();
       if (useMocks) {

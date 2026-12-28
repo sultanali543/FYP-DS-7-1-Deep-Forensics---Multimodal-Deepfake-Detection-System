@@ -13,6 +13,7 @@ Deep Forensics checks a short video in two ways: one model looks at the picture 
 - **File fingerprint:** a SHA-256 hash identifies the exact video that was checked.
 - **PDF report:** the result, scores, fingerprint, heatmaps and spectrogram in one download.
 - **Single and batch modes:** analyze one video, or queue up to 10.
+- **Call analysis:** record 5–10 seconds of a video call on your computer and see the result in a small window on top of the call.
 - **Dashboard and history:** past results stay available after a restart.
 - **Privacy:** the app deletes its copy of each video after analysis and never saves face or voice images in history.
 
@@ -86,6 +87,17 @@ cd ..
 2. Select an MP4 of up to 50 MB and 60 seconds, with one clearly visible face.
 3. Click **Start analysis**. A 10-second clip takes about 30 seconds on the development laptop.
 4. Review the result, then click **Download report** for the PDF.
+
+### Check a video call
+
+Use Chrome or Edge on a computer. Tell the other person that you will record a few seconds, and get their permission first.
+
+1. Open **Call analysis** and click **Choose call window**. Pick the call's browser tab, or the whole screen for WhatsApp or Zoom, and turn on the sound option.
+2. Drag a box around the other person's video.
+3. Click **Open floating button**, then go back to the call. The button stays on top of other windows.
+4. Click the button. The app records 5, 8 or 10 seconds, checks the clip and shows the result there, with the PDF report.
+
+In tests on the development laptop, the result came 10 to 17 seconds after an 8-second recording. The app cannot record calls on a phone. Without shared sound, the voice is not checked and a call cannot be marked Real.
 
 Keep PowerShell open while you use the app. Press **Ctrl+C** to stop it.
 

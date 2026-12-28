@@ -2,7 +2,10 @@
 import argparse
 import json
 import math
+import os
 import subprocess
+import sys
+import threading
 from pathlib import Path
 
 from .config import MAX_VIDEO_FRAMES, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS
@@ -34,7 +37,26 @@ def inspect_video(path):
         capture.release()
 
 
-def main():
+IDLE_SECONDS = 300
+
+
+def wait_for_job():
+    """Load the slow libraries, then return the arguments sent by the server."""
+    # An unused worker gives its memory back.
+    idle = threading.Timer(IDLE_SECONDS, os._exit, args=(0,))
+    idle.daemon = True
+    idle.start()
+    import audio.predict  # noqa: F401
+    import audio.rawnet2  # noqa: F401
+    import ml.predict  # noqa: F401
+    import ml.predict_ffpp  # noqa: F401
+
+    line = sys.stdin.readline()
+    idle.cancel()
+    return json.loads(line) if line.strip() else None
+
+
+def main(arguments=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--video", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -42,7 +64,7 @@ def main():
     parser.add_argument("--audio-run", type=Path, required=True)
     parser.add_argument("--ffpp-run", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(arguments)
     try:
         source = inspect_video(args.video)
     except ValueError as error:
@@ -81,4 +103,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--wait"]:
+        job = wait_for_job()
+        if job is not None:
+            main(job)
+    else:
+        main()

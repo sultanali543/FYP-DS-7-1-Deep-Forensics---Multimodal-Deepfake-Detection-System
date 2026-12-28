@@ -3,13 +3,13 @@ import VideoUploader from '../components/VideoUploader.jsx';
 import { Badge, Button, PageHeading, Notice } from '../components/UI.jsx';
 import { SCENARIOS } from '../mocks/analyses.js';
 
-export default function UploadPage({ isDemo, health, scenario, setScenario, file, url, source, ready, error, fingerprint, onSelect, onBatchSelect, onBatch, onReady, onInvalid, onRemove, onStart, onExample, submitting }) {
+export default function UploadPage({ isDemo, health, scenario, setScenario, file, url, source, ready, error, fingerprint, onSelect, onBatchSelect, onBatch, onCall, onReady, onInvalid, onRemove, onStart, onExample, submitting }) {
   const fixture = SCENARIOS.find((item) => item.id === scenario);
   const audioReady = !isDemo && health?.audio_ready === true;
   const ffppReady = !isDemo && health?.ffpp_ready === true;
   return <>
     <PageHeading eyebrow="01 / VERIFICATION WORKSPACE" title="A closer look at every video.">Choose one video for detailed preview, or select multiple videos to create a batch.</PageHeading>
-    <div className="analysis-mode-switch" aria-label="Analysis mode"><span className="active">Single video</span><button onClick={onBatch}><Icon name="video" size={17} /> Batch upload · up to 10 videos <Icon name="arrow" size={15} /></button></div>
+    <div className="analysis-mode-switch" aria-label="Analysis mode"><span className="active">Single video</span><button onClick={onBatch}><Icon name="video" size={17} /> Batch upload · up to 10 videos <Icon name="arrow" size={15} /></button><button onClick={onCall}><Icon name="call" size={17} /> Call analysis</button></div>
     {isDemo && <div className="demo-strip"><span className="demo-strip-label"><Icon name="info" size={16} />YOU’RE IN DEMO MODE</span><span>Uploaded videos are previews only. The selected scenario determines the sample result.</span><span className="demo-strip-end">FRONTEND PREVIEW<Icon name="arrow" size={15} /></span></div>}
     {isDemo && <Notice>To analyze your video with the trained models, follow README.md in the project folder to start the connected app. Wait for “Local model ready”, then upload your video and select “Start analysis”.</Notice>}
     {!isDemo && <Notice tone={health?.ready ? 'success' : 'amber'}>{health?.ready ? `Local baseline ready · ${health.model_version}. ${ffppReady ? 'FF++ EfficientNet-B4 is installed.' : 'FF++ EfficientNet-B4 checkpoint is not installed; baseline analysis will still work.'} Uploaded copies are deleted after analysis.` : health?.reason || 'Connecting to the local model…'}</Notice>}

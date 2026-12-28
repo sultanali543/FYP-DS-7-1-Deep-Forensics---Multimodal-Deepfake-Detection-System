@@ -4,9 +4,6 @@
 
 Deep Forensics checks a short video in two ways: one model looks at the picture and another listens to the voice. It then gives a single result, **REAL**, **SUSPICIOUS** or **FAKE**, with the evidence behind it. Everything runs on your own computer, and no GPU is needed to analyze a video.
 
-> [!WARNING]
-> This is a final-year research prototype. Its scores are not proof of fraud, and it has not been tested on real bank KYC videos. Do not use it to approve or reject a customer.
-
 ## Features
 
 - **Video and audio analysis:** EfficientNet-B4 for the picture and RawNet2 for the voice.
@@ -46,7 +43,7 @@ These limits come from the project proposal and are **not calibrated yet**. If t
 
 ## Model results
 
-Each model was tested on different data unless noted, so do not compare the video models with each other.
+**Training of both main models is still in progress.** These are the current results, not the final ones. Each model was tested on different data unless noted, so do not compare the video models with each other.
 
 | Model | Role | Test data | Result |
 | --- | --- | --- | --- |
@@ -66,9 +63,9 @@ Each model was tested on different data unless noted, so do not compare the vide
 
 | Done | Still to do |
 | --- | --- |
-| Video and audio models in one app | Test both models together on FakeAVCeleb |
-| Final decision rules | Calibrate the decision limits on validation data |
-| SHA-256, Grad-CAM and spectrogram | Retrain EfficientNet-B4 on face crops and more forgery types |
+| Video and audio models in one app | Finish training both main models, with face crops and more forgery types for EfficientNet-B4 |
+| Final decision rules | Test both models together on FakeAVCeleb |
+| SHA-256, Grad-CAM and spectrogram | Calibrate the decision limits on validation data |
 | PDF report, batch mode and history | Digitally sign the report |
 
 ## Run the app

@@ -9,12 +9,12 @@ The React frontend sends real videos to a Python FastAPI backend. It runs the tr
 3. Confirm the page says **Local model ready**. The audio card shows a score only for a video with usable audio and a valid local audio checkpoint.
 4. Click **Choose video**, select an MP4, and wait for the preview.
 5. Click **Start analysis**. Review the visual and audio results, usable frame count, model versions, and decision thresholds.
-6. Use **View summary** to print/save an unsigned PDF, or **Export JSON** for the full prediction, including frame scores.
+6. Use **Download report** for the unsigned PDF, **View summary** to print, or **Export JSON** for the full prediction, including frame scores.
 7. Press **Ctrl+C** in the app's terminal to stop it. An active prediction may finish before shutdown.
 
-The packages have already been installed on the development laptop. On another checkout, follow the setup commands in the root `README.txt`, restore or train the visual baseline, and install the audio and frontend dependencies. The local visual checkpoint, its training summary, and `data/assets/` detector files are required. The FF++ checkpoint under `data/runs/ffpp_b4/best.pt` is optional; copy it from Jupyter and run `.venv/Scripts/python.exe -m ml.register_ffpp --run data/runs/ffpp_b4` to create its local checksum registration. Without it, the baseline still runs. The audio checkpoint under `data/runs/audio_baseline/` is optional; train or restore it using [audio instructions](../audio/README.md). GitHub does not contain model weights. Setup does not retrain a model.
+The packages have already been installed on the development laptop. On another checkout, follow the setup commands in the root `README.md`, restore or train the visual baseline, and install the audio and frontend dependencies. The local visual checkpoint, its training summary, and `data/assets/` detector files are required. The FF++ checkpoint under `data/runs/ffpp_b4/best.pt` is optional; copy it from Jupyter and run `.venv/Scripts/python.exe -m ml.register_ffpp --run data/runs/ffpp_b4` to create its local checksum registration. Without it, the baseline still runs. The audio checkpoint under `data/runs/audio_baseline/` is optional; train or restore it using [audio instructions](../audio/README.md). GitHub does not contain model weights. Setup does not retrain a model.
 
-For the separate frontend demo, follow the demo commands in the root `README.txt`; its scores are fixed examples. The `npm run build:live` command builds a separate live frontend in `frontend/dist-live/`, overriding demo configuration for that build. The Python backend then serves both UI and API from one local address. It needs no `.env.local` edits. Rebuild after frontend source changes.
+For the separate frontend demo, follow the demo commands in the root `README.md`; its scores are fixed examples. The `npm run build:live` command builds a separate live frontend in `frontend/dist-live/`, overriding demo configuration for that build. The Python backend then serves both UI and API from one local address. It needs no `.env.local` edits. Rebuild after frontend source changes.
 
 ## What happens after an upload
 
@@ -112,7 +112,7 @@ npm run build:live
 
 ## Troubleshooting
 
-- **Package missing:** follow the setup commands in the root `README.txt`. If the baseline packages/checkpoint are missing, follow `ml/README.md` first.
+- **Package missing:** follow the setup commands in the root `README.md`. If the baseline packages/checkpoint are missing, follow `ml/README.md` first.
 - **Model unavailable:** restore the checkpoint, training summary, and verified face detector; the backend checks their hashes. Restart after restoring them.
 - **Port 8000 in use:** close the previous app terminal gracefully, then run `.\.venv\Scripts\python.exe -m backend` again. Do not stop unrelated programs blindly.
 - **Browser did not open:** open http://127.0.0.1:8000 manually while the app terminal is running.

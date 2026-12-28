@@ -116,3 +116,9 @@ Scores are experimental visual classifier outputs, not calibrated probabilities 
 Next, retain this experiment as the CPU reference, obtain FaceForensics++ access, and use the university GPU for controlled fine-tuning and larger independent evaluation. Compare methods using fixed splits and validation decisions; report final tests without changing settings to improve those test scores.
 
 Primary references: [EfficientNet-B0](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.efficientnet_b0.html), [ResNet18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html), [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), [DFDC official data](https://www.kaggle.com/competitions/deepfake-detection-challenge/data), [FaceForensics++ access](https://github.com/ondyari/FaceForensics/blob/master/dataset/README.md).
+
+## EfficientNet-B4 on face crops
+
+`extract_ffpp_faces.py` caches face crops from every FaceForensics++ manipulation that is downloaded, keeping the source-grouped split of the full-frame experiment. `train_ffpp_faces.py` trains on them and picks the epoch and threshold from validation videos. Run both on the GPU server with [this notebook](notebooks/ffpp_b4_faces_training.ipynb).
+
+Put the resulting `best.pt` in `data/runs/ffpp_b4_faces/` and run `python -m ml.register_ffpp --run data/runs/ffpp_b4_faces`. The app then uses it instead of `data/runs/ffpp_b4/`; delete its `integration.json` to go back. No result is claimed until `test_report.json` exists.

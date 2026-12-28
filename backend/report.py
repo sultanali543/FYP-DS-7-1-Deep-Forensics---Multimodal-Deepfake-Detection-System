@@ -154,7 +154,9 @@ def _model_rows(result):
         limits = f"{BANDS[band]} (low below {channel['real_below']:.0%}, high from {channel['fake_from']:.0%})"
         return name, scored, _percent(channel["score"]), limits, "Yes"
 
-    rows = [main("EfficientNet-B4", "visual", "8 full frames"), main("RawNet2", "audio", "Audio track")]
+    ffpp = models.get("ffpp") or {}
+    scored = f"{ffpp.get('frames_scored', 'Unknown')} face crops" if ffpp.get("method") == "face_crop" else "8 full frames"
+    rows = [main("EfficientNet-B4", "visual", scored), main("RawNet2", "audio", "Audio track")]
     baseline = models.get("baseline") or result.get("visual") or {}
     if baseline.get("status") == "complete":
         rows.append(("ResNet18 baseline", f"{result.get('usable_frames', 'Unknown')} face crops", _percent(baseline.get("score")),

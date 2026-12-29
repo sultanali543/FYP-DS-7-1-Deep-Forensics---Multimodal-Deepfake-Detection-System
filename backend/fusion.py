@@ -5,10 +5,13 @@ The ResNet18 and log-mel baselines are shown for comparison and never used here.
 The face-crop EfficientNet-B4 uses limits chosen on FF++ validation videos; see
 ml/experiments/ffpp_b4_faces_2026-12-29.md. The other limits are the proposal's
 preliminary values. Choose new values on validation data, never on test clips.
+
+RawNet2 alone cannot give FAKE: room echo in real calls often makes it score real
+speech as fake. See audio/experiments/rawnet2_call_conditions_2026-12-29.md.
 """
 import math
 
-RULE_VERSION = "fusion-rules-v2"
+RULE_VERSION = "fusion-rules-v3"
 VISUAL_REAL_BELOW, VISUAL_FAKE_FROM = 0.35, 0.70
 FACE_CROP_MODEL, FACE_CROP_FAKE_FROM = "ffpp-efficientnet-b4-faces", 0.584
 AUDIO_REAL_BELOW, AUDIO_FAKE_FROM = 0.30, 0.65
@@ -37,8 +40,10 @@ def combine(result):
     fake = [item["model"] for item in channels if item["band"] == "fake"]
     missing = [item["model"] for item in channels if item["band"] == "unavailable"]
     unsure = [item["model"] for item in channels if item["band"] == "borderline"]
-    if fake:
+    if visual["band"] == "fake":
         verdict, reason = "FAKE", f"{' and '.join(fake)} found a strong fake signal."
+    elif fake:
+        verdict, reason = "SUSPICIOUS", f"{AUDIO_NAME} found a strong fake signal in the voice. It can also flag real calls, so a person should review this video."
     elif missing:
         verdict, reason = "SUSPICIOUS", f"No {' or '.join(missing)} score, so the video cannot be cleared as real."
     elif unsure:

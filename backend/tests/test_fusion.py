@@ -14,11 +14,11 @@ def result(visual, audio, baseline=0.99, status="complete", audio_model="rawnet2
 @pytest.mark.parametrize("visual,audio,verdict", [
     (0.10, 0.10, "REAL"), (0.3499, 0.2999, "REAL"),
     (0.35, 0.10, "SUSPICIOUS"), (0.10, 0.30, "SUSPICIOUS"), (0.69, 0.64, "SUSPICIOUS"),
-    (0.70, 0.10, "FAKE"), (0.10, 0.65, "FAKE"), (0.90, None, "FAKE"), (None, 0.90, "FAKE"),
+    (0.70, 0.10, "FAKE"), (0.10, 0.65, "SUSPICIOUS"), (0.40, 0.99, "SUSPICIOUS"), (0.90, 0.90, "FAKE"), (0.90, None, "FAKE"), (None, 0.90, "SUSPICIOUS"),
     (0.10, None, "SUSPICIOUS"), (None, 0.10, "SUSPICIOUS"), (None, None, "SUSPICIOUS"),
     (float("nan"), 0.10, "SUSPICIOUS"), (0.10, 1.5, "SUSPICIOUS"),
 ])
-def test_proposal_rules(visual, audio, verdict):
+def test_decision_rules(visual, audio, verdict):
     assert combine(result(visual, audio))["verdict"] == verdict
 
 
@@ -27,6 +27,11 @@ def test_face_crop_model_uses_its_validation_limit(visual, verdict):
     value = result(visual, 0.10)
     value["visual_models"]["ffpp"]["model_version"] = "ffpp-efficientnet-b4-faces"
     assert combine(value)["verdict"] == verdict
+
+
+def test_reason_names_the_audio_model_when_only_the_voice_looks_fake():
+    assert combine(result(0.03, 0.99))["reason"].startswith("RawNet2 found a strong fake signal in the voice.")
+    assert combine(result(0.90, 0.99))["reason"] == "EfficientNet-B4 and RawNet2 found a strong fake signal."
 
 
 def test_visual_baseline_never_changes_the_verdict():

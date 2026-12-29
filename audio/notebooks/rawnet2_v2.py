@@ -17,7 +17,6 @@ import argparse
 import csv
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -63,7 +62,10 @@ def sha256(path):
 
 
 def load_audio(path):
-    audio, rate = sf.read(str(path), dtype="float32", always_2d=True)
+    try:
+        audio, rate = sf.read(str(path), dtype="float32", always_2d=True)
+    except RuntimeError:  # Some libsndfile versions reject FLAC files that FFmpeg can read.
+        return np.frombuffer(ffmpeg(["-i", str(path), *RAW, "pipe:1"]), "<f4").copy()
     audio = audio.mean(axis=1)
     return audio if rate == RATE else resample_poly(audio, RATE, rate).astype(np.float32)
 
@@ -128,24 +130,28 @@ def add_noise(audio, rng):
     return audio + noise * rms(audio) / rms(noise) * 10 ** (-rng.uniform(5, 30) / 20)
 
 
+def ffmpeg(arguments, data=None):
+    from imageio_ffmpeg import get_ffmpeg_exe
+
+    return subprocess.run([get_ffmpeg_exe(), "-nostdin", "-v", "error", *arguments], input=data,
+                          capture_output=True, check=True, timeout=60).stdout
+
+
+RAW = ("-f", "f32le", "-ar", str(RATE), "-ac", "1")
+
+
+def through_codec(audio, encoder, container):
+    packed = ffmpeg([*RAW, "-i", "pipe:0", "-threads", "1", *encoder, "-f", container, "pipe:1"], audio.astype("<f4").tobytes())
+    return np.frombuffer(ffmpeg(["-i", "pipe:0", *RAW, "pipe:1"], packed), "<f4")
+
+
 def opus(audio, rng):
-    packed = io.BytesIO()
-    sf.write(packed, audio, RATE, format="OGG", subtype="OPUS", compression_level=rng.uniform(0.5, 0.95))
-    packed.seek(0)
-    return sf.read(packed, dtype="float32")[0]
+    return through_codec(audio, ["-c:a", "libopus", "-application", "voip", "-b:a", f"{rng.choice([12, 16, 24, 32])}k"], "ogg")
 
 
 def aac(audio, rng):
-    from imageio_ffmpeg import get_ffmpeg_exe
-
-    base = [get_ffmpeg_exe(), "-nostdin", "-v", "error"]
-    raw = ["-f", "f32le", "-ar", str(RATE), "-ac", "1"]
-    packed = subprocess.run([*base, *raw, "-i", "pipe:0", "-threads", "1", "-c:a", "aac", "-b:a",
-                             f"{rng.choice([24, 32, 64, 96])}k", "-f", "adts", "pipe:1"],
-                            input=audio.astype("<f4").tobytes(), capture_output=True, check=True, timeout=60).stdout
-    plain = subprocess.run([*base, "-f", "aac", "-i", "pipe:0", *raw, "pipe:1"],
-                           input=packed, capture_output=True, check=True, timeout=60).stdout
-    return np.frombuffer(plain, "<f4")[1024:]  # the encoder adds 1,024 silent samples
+    # The encoder adds 1,024 silent samples at the start.
+    return through_codec(audio, ["-c:a", "aac", "-b:a", f"{rng.choice([24, 32, 64, 96])}k"], "adts")[1024:]
 
 
 def phone(audio, rng):

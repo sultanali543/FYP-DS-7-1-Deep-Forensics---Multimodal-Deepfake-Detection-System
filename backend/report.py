@@ -237,10 +237,14 @@ def _build(result, generated):
             versions.append((label, model["model_version"]))
     page.rows(versions)
 
+    if (models.get("ffpp") or {}).get("method") == "face_crop":
+        trained_on = "face crops from four FaceForensics++ forgery types"
+    else:
+        trained_on = "FaceForensics++ Deepfakes, one type of forgery"
     page.heading("Limits of this report", 105)
     for line in (
         "The models can miss fakes and can flag real videos. They have not been validated on bank KYC videos.",
-        "EfficientNet-B4 was trained on FaceForensics++ Deepfakes, one type of forgery. RawNet2 was trained on ASVspoof 2019 LA speech.",
+        f"EfficientNet-B4 was trained on {trained_on}. RawNet2 was trained on ASVspoof 2019 LA speech.",
         "The limits used for the final result are provisional. They have not been calibrated.",
         "The SHA-256 fingerprint shows whether a file is the same one that was analyzed. It does not show that the video is genuine.",
         "This report has no digital signature, so changes made to it later cannot be detected.",

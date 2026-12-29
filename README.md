@@ -36,9 +36,9 @@ flowchart TD
 
 | Final result | When it is given |
 | --- | --- |
-| **FAKE** | Video score is 0.584 or higher, **or** audio score is 0.65 or higher |
+| **FAKE** | Video score is 0.584 or higher |
 | **REAL** | Video score is below 0.35 **and** audio score is below 0.30 |
-| **SUSPICIOUS** | Anything else, including a missing score |
+| **SUSPICIOUS** | Anything else, including a missing score or an audio score of 0.65 or higher without a fake video score |
 
 The video FAKE limit was [chosen on validation videos](ml/experiments/ffpp_b4_faces_2026-12-29.md) for the face-crop model; the older full-frame model uses 0.70. The other limits come from the project proposal, and the audio limits are **not calibrated yet**. If the app cannot find a clear face in enough frames, it gives no final result.
 
@@ -57,7 +57,7 @@ EfficientNet-B4 was retrained on face crops on December 29, 2026. The RawNet2 re
 ### Known limits
 
 - **EfficientNet-B4 still misses many unfamiliar fakes.** In a [282-video check on DFDC](ml/experiments/ffpp_b4_faces_2026-12-29.md), a dataset it was not trained on, it caught 116 of 227 fakes. On FaceForensics++ its weakest type is NeuralTextures.
-- **RawNet2 learned from clean studio speech.** It has not been validated on phone or WhatsApp audio.
+- **RawNet2 often flags real speech recorded in a room with echo.** It learned from clean studio speech. In a [small check](audio/experiments/rawnet2_call_conditions_2026-12-29.md) simulated room echo made it flag 27 of 42 real clips, so it cannot give FAKE on its own.
 - **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings.
 
 ## Project status

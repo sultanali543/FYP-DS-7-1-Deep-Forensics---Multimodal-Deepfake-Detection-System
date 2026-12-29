@@ -2,13 +2,15 @@
 
 Only FF++ EfficientNet-B4 (visual) and RawNet2 (audio) can affect the verdict.
 The ResNet18 and log-mel baselines are shown for comparison and never used here.
-The bands are the proposal's preliminary values. They are not calibrated yet:
-choose final values on validation data, never on test clips.
+The face-crop EfficientNet-B4 uses limits chosen on FF++ validation videos; see
+ml/experiments/ffpp_b4_faces_2026-12-29.md. The other limits are the proposal's
+preliminary values. Choose new values on validation data, never on test clips.
 """
 import math
 
-RULE_VERSION = "proposal-rules-v1"
+RULE_VERSION = "fusion-rules-v2"
 VISUAL_REAL_BELOW, VISUAL_FAKE_FROM = 0.35, 0.70
+FACE_CROP_MODEL, FACE_CROP_FAKE_FROM = "ffpp-efficientnet-b4-faces", 0.584
 AUDIO_REAL_BELOW, AUDIO_FAKE_FROM = 0.30, 0.65
 VISUAL_NAME, AUDIO_NAME = "EfficientNet-B4", "RawNet2"
 
@@ -28,7 +30,8 @@ def combine(result):
     audio = result.get("audio") or {}
     visual_score = ffpp.get("score") if ffpp.get("status") == "complete" else None
     main_audio = audio.get("status") == "complete" and str(audio.get("model_version", "")).startswith("rawnet2")
-    visual = _channel(VISUAL_NAME, visual_score, VISUAL_REAL_BELOW, VISUAL_FAKE_FROM)
+    fake_from = FACE_CROP_FAKE_FROM if ffpp.get("model_version") == FACE_CROP_MODEL else VISUAL_FAKE_FROM
+    visual = _channel(VISUAL_NAME, visual_score, VISUAL_REAL_BELOW, fake_from)
     sound = _channel(AUDIO_NAME, audio.get("score") if main_audio else None, AUDIO_REAL_BELOW, AUDIO_FAKE_FROM)
     channels = (visual, sound)
     fake = [item["model"] for item in channels if item["band"] == "fake"]

@@ -22,6 +22,13 @@ def test_proposal_rules(visual, audio, verdict):
     assert combine(result(visual, audio))["verdict"] == verdict
 
 
+@pytest.mark.parametrize("visual,verdict", [(0.3499, "REAL"), (0.35, "SUSPICIOUS"), (0.5839, "SUSPICIOUS"), (0.584, "FAKE")])
+def test_face_crop_model_uses_its_validation_limit(visual, verdict):
+    value = result(visual, 0.10)
+    value["visual_models"]["ffpp"]["model_version"] = "ffpp-efficientnet-b4-faces"
+    assert combine(value)["verdict"] == verdict
+
+
 def test_visual_baseline_never_changes_the_verdict():
     decisions = [combine(result(0.10, 0.10, baseline=score)) for score in (0.0, 0.5, 1.0)]
     assert decisions[0] == decisions[1] == decisions[2]

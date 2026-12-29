@@ -36,19 +36,19 @@ flowchart TD
 
 | Final result | When it is given |
 | --- | --- |
-| **FAKE** | Video score is 0.70 or higher, **or** audio score is 0.65 or higher |
+| **FAKE** | Video score is 0.584 or higher, **or** audio score is 0.65 or higher |
 | **REAL** | Video score is below 0.35 **and** audio score is below 0.30 |
 | **SUSPICIOUS** | Anything else, including a missing score |
 
-These limits come from the project proposal and are **not calibrated yet**. If the app cannot find a clear face in enough frames, it gives no final result.
+The video FAKE limit was [chosen on validation videos](ml/experiments/ffpp_b4_faces_2026-12-29.md) for the face-crop model; the older full-frame model uses 0.70. The other limits come from the project proposal, and the audio limits are **not calibrated yet**. If the app cannot find a clear face in enough frames, it gives no final result.
 
 ## Model results
 
-**Training of both main models is still in progress.** These are the current results, not the final ones. Each model was tested on different data unless noted, so do not compare the video models with each other.
+EfficientNet-B4 was retrained on face crops on December 29, 2026. The RawNet2 results are the current ones and may change. Each model was tested on different data unless noted, so do not compare the video models with each other.
 
 | Model | Role | Test data | Result |
 | --- | --- | --- | --- |
-| **EfficientNet-B4** | Main video model | 200 held-out FaceForensics++ videos | 80.5% balanced accuracy; missed 31 of 100 fakes |
+| **EfficientNet-B4** | Main video model | 495 held-out FaceForensics++ videos, four forgery types | 95.1% balanced accuracy; missed 6.8% of fakes, flagged 3 of 99 real videos |
 | **RawNet2** | Main audio model | All 71,237 ASVspoof 2019 LA evaluation clips | 4.62% equal error rate |
 | **RawNet2** | Main audio model | Fixed set of 1,000 of those clips | 95.1% balanced accuracy; missed 34 of 500 fakes, flagged 15 of 500 real clips |
 | ResNet18 | Video baseline, comparison only | 79 held-out DFDC sample videos | 84.3% balanced accuracy |
@@ -56,7 +56,7 @@ These limits come from the project proposal and are **not calibrated yet**. If t
 
 ### Known limits
 
-- **EfficientNet-B4 does not transfer well yet.** It was trained on whole frames and one forgery type. In a [22-video check on DFDC](ml/experiments/ffpp_b4_gradcam_focus_2026-12-26.md) it was close to chance, and its heatmaps were mostly off the face.
+- **EfficientNet-B4 still misses many unfamiliar fakes.** In a [282-video check on DFDC](ml/experiments/ffpp_b4_faces_2026-12-29.md), a dataset it was not trained on, it caught 116 of 227 fakes. On FaceForensics++ its weakest type is NeuralTextures.
 - **RawNet2 learned from clean studio speech.** It has not been validated on phone or WhatsApp audio.
 - **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings.
 
@@ -64,9 +64,9 @@ These limits come from the project proposal and are **not calibrated yet**. If t
 
 | Done | Still to do |
 | --- | --- |
-| Video and audio models in one app | Finish training both main models, with face crops and more forgery types for EfficientNet-B4 |
+| Video and audio models in one app | Improve EfficientNet-B4 on unfamiliar datasets |
 | Final decision rules | Test both models together on FakeAVCeleb |
-| SHA-256, Grad-CAM and spectrogram | Calibrate the decision limits on validation data |
+| SHA-256, Grad-CAM and spectrogram | Calibrate the audio limits on development data |
 | PDF report, batch mode and history | Digitally sign the report |
 
 ## Run the app

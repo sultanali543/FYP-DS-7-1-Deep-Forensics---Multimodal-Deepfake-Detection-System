@@ -151,7 +151,7 @@ def _model_rows(result):
         band = channel.get("band", "unavailable")
         if band == "unavailable":
             return name, scored, "Not available", "Not available", "Yes"
-        limits = f"{BANDS[band]} (low below {channel['real_below']:.0%}, high from {channel['fake_from']:.0%})"
+        limits = f"{BANDS[band]} (low below {channel['real_below'] * 100:.3g}%, high from {channel['fake_from'] * 100:.3g}%)"
         return name, scored, _percent(channel["score"]), limits, "Yes"
 
     ffpp = models.get("ffpp") or {}
@@ -230,7 +230,7 @@ def _build(result, generated):
     page.heading("Analysis record")
     versions = [("Analysis ID", result["id"]), ("Analyzed", _time(result.get("created_at"))), ("Report created", _time(generated)),
                 ("Usable face frames", f"{result.get('usable_frames', 'Unknown')} of {result.get('sampled_frames', 'Unknown')} (baseline)"),
-                ("Decision rules", f"{final.get('rule_version', 'Not recorded')}, provisional and not calibrated")]
+                ("Decision rules", f"{final.get('rule_version', 'Not recorded')}, provisional")]
     for label, model in (("EfficientNet-B4 version", models.get("ffpp") or {}), ("Audio model version", audio),
                          ("ResNet18 version", models.get("baseline") or result.get("visual") or {})):
         if model.get("model_version"):
@@ -245,7 +245,7 @@ def _build(result, generated):
     for line in (
         "The models can miss fakes and can flag real videos. They have not been validated on bank KYC videos.",
         f"EfficientNet-B4 was trained on {trained_on}. RawNet2 was trained on ASVspoof 2019 LA speech.",
-        "The limits used for the final result are provisional. They have not been calibrated.",
+        "The limits used for the final result are provisional. The audio limits have not been calibrated.",
         "The SHA-256 fingerprint shows whether a file is the same one that was analyzed. It does not show that the video is genuine.",
         "This report has no digital signature, so changes made to it later cannot be detected.",
     ):

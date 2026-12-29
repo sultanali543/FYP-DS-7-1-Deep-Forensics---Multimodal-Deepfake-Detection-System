@@ -57,3 +57,12 @@ The 0.5 threshold is provisional. Run `audio/notebooks/rawnet2_threshold_cell.py
 ```
 
 Restart the app after switching models.
+
+## RawNet2 v2 (retraining, not trained yet)
+
+v1 [depends on the quiet edges of the ASVspoof clips](experiments/rawnet2_call_conditions_2026-12-29.md). To retrain, upload `audio/notebooks/rawnet2_v2_training.ipynb` to the university Jupyter server and run its cells in order. The notebook contains a copy of `audio/notebooks/rawnet2_v2.py`; a test keeps the two the same.
+
+- Quiet edges are removed from both classes. Each training clip is a random 64,600-sample crop with random echo, noise, volume and Opus, AAC or telephone coding. The label is never used when choosing an effect.
+- Only 2019 LA train is used for training. The epoch and threshold come from 2019 LA dev, prepared the same way. The original dev result is reported separately.
+- v1 and v2 are measured once on 2019 LA evaluation (original and with edges removed), 2021 LA and In-the-Wild.
+- The network and input size are unchanged. Copy the exported files to `data/runs/audio_rawnet2_v2/`, then use `python -m audio activate --run data/runs/audio_rawnet2_v2`. The app refuses v2 until the team approves it in `release_decision.json`.

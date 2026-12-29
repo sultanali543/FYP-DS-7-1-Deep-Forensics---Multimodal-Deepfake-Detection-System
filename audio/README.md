@@ -48,7 +48,9 @@ The ignored folder `data/runs/audio_rawnet2/` needs `epoch_96.pth`, `model.py`, 
 | Real clips flagged as fake | 8 / 500 | 15 / 500 |
 | Fakes missed | 152 / 500 | 34 / 500 |
 
-The 0.5 threshold is provisional. Run `audio/notebooks/rawnet2_threshold_cell.py` in the university Jupyter server, then copy the resulting `threshold.json` into the run folder. Never choose it from evaluation scores.
+The 0.5 threshold was kept after checking the 2019 LA development scores: it missed 0.03% of fakes and flagged 2.71% of real clips. The equal-error point was 0.9996, which missed about 24 times more development fakes, so do not copy that `threshold.json` into the run folder. Never choose a threshold from evaluation scores.
+
+On the [2021 LA evaluation set](experiments/rawnet2_v1_2021la_2026-12-29.md), RawNet2 reached a 9.14% EER and flagged 15.60% of real clips at 0.5.
 
 ```powershell
 .\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_rawnet2 --video "C:\path\to\clip.mp4"

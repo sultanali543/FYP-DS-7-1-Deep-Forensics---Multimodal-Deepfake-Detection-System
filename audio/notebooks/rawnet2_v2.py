@@ -62,10 +62,8 @@ def sha256(path):
 
 
 def load_audio(path):
-    try:
-        audio, rate = sf.read(str(path), dtype="float32", always_2d=True)
-    except RuntimeError:  # Some libsndfile versions reject FLAC files that FFmpeg can read.
-        return np.frombuffer(ffmpeg(["-i", str(path), *RAW, "pipe:1"]), "<f4").copy()
+    # Use soundfile 0.12.1: newer versions reject many 2021 LA files, and FFmpeg changes some of them.
+    audio, rate = sf.read(str(path), dtype="float32", always_2d=True)
     audio = audio.mean(axis=1)
     return audio if rate == RATE else resample_poly(audio, RATE, rate).astype(np.float32)
 

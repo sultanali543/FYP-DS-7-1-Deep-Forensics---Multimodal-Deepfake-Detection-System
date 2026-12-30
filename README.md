@@ -56,9 +56,9 @@ EfficientNet-B4 was retrained on face crops on December 29, 2026. The RawNet2 re
 
 ### Known limits
 
-- **EfficientNet-B4 still misses many unfamiliar fakes.** In a [282-video check on DFDC](ml/experiments/ffpp_b4_faces_2026-12-29.md), a dataset it was not trained on, it caught 116 of 227 fakes. On FaceForensics++ its weakest type is NeuralTextures.
+- **EfficientNet-B4 still misses many unfamiliar fakes.** In a [282-video check on DFDC](ml/experiments/ffpp_b4_faces_2026-12-29.md), a dataset it was not trained on, it caught 116 of 227 fakes. On [714 DeepFakeDetection videos](ml/experiments/ffpp_b4_faces_2026-12-29.md#check-on-deepfakedetection), also new to it, it caught 288 of 375. On FaceForensics++ its weakest type is NeuralTextures.
 - **RawNet2 is not reliable on continuous speech yet.** It relies heavily on the quiet edges of ASVspoof clips. In a [small check](audio/experiments/rawnet2_call_conditions_2026-12-29.md) it flagged 1 of 42 real clips, but all 42 once those edges were removed. It cannot give FAKE on its own, and it needs retraining.
-- **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings.
+- **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings. On DeepFakeDetection the video model flagged 44 of 339 real videos, 41 of them in scenes where people walk.
 
 ## Project status
 

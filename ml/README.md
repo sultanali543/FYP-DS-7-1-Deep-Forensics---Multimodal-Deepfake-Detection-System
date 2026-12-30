@@ -119,6 +119,6 @@ Primary references: [EfficientNet-B0](https://docs.pytorch.org/vision/stable/mod
 
 ## EfficientNet-B4 on face crops
 
-`extract_ffpp_faces.py` caches face crops from every FaceForensics++ manipulation that is downloaded, keeping the source-grouped split of the full-frame experiment. `train_ffpp_faces.py` trains on them and picks the epoch and threshold from validation videos. Run both on the GPU server with [this notebook](notebooks/ffpp_b4_faces_training.ipynb).
+`extract_ffpp_faces.py` caches face crops from every FaceForensics++ manipulation that is downloaded, keeping the source-grouped split of the full-frame experiment. `train_ffpp_faces.py` trains on them and picks the epoch and threshold from validation videos. Run both on the GPU server with [this notebook](notebooks/ffpp_b4_faces_training.ipynb). `check_dfd.py` scores the finished model on DeepFakeDetection videos without training: `python -m ml.check_dfd <faceforensics folder> <crop cache> <model folder> <output.json>`.
 
 Put the resulting `best.pt` in `data/runs/ffpp_b4_faces/` and run `python -m ml.register_ffpp --run data/runs/ffpp_b4_faces`. The app then uses it instead of `data/runs/ffpp_b4/`; delete its `integration.json` to go back. No result is claimed until `test_report.json` exists.

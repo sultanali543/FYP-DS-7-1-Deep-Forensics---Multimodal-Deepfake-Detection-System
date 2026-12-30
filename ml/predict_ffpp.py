@@ -17,6 +17,7 @@ from .gradcam import evidence_item, score_with_heatmaps
 
 HEATMAP_FRAMES = 4  # highest-scoring frames shown as evidence
 MODEL_FRAMES, IMAGE_SIZE = 8, 300
+LIVE_FRAMES = 2  # frames scored between two live updates in the app
 
 
 def uses_faces(checkpoint):
@@ -65,7 +66,24 @@ def sample_frames(video):
     return frames
 
 
-def score_frames(model, frames):
+def score_batches(model, batch, on_scores=None, size=8):
+    """Score frames in small groups and report the scores finished so far."""
+    scores, heatmaps = [], []
+    for start in range(0, len(batch), size):
+        part_scores, part_maps = score_with_heatmaps(model, batch[start:start + size])
+        scores.extend(part_scores)
+        heatmaps.extend(part_maps)
+        if on_scores:
+            on_scores(scores, len(batch))
+    return np.array(scores), heatmaps
+
+
+def frame_scores(frames, probabilities):
+    return [{"timestamp": round(float(second), 3), "frame_index": int(index), "score": round(float(score), 6)}
+            for (index, second), score in zip(frames, probabilities, strict=True)]
+
+
+def score_frames(model, frames, on_scores=None):
     """Return per-frame fake probabilities and raw Grad-CAM maps."""
     transform = transforms.Compose([
         transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
@@ -73,10 +91,10 @@ def score_frames(model, frames):
         transforms.Normalize([.485, .456, .406], [.229, .224, .225]),
     ])
     batch = torch.stack([transform(Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))) for _, _, bgr in frames])
-    return score_with_heatmaps(model, batch)
+    return score_batches(model, batch, on_scores, LIVE_FRAMES if on_scores else MODEL_FRAMES)
 
 
-def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS):
+def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS, on_scores=None):
     """Crop, normalize and average exactly as training and validation did."""
     from .faces import FaceCropper, ensure_detector
     from .train_ffpp_faces import MODEL_VERSION, to_tensor
@@ -89,12 +107,9 @@ def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS):
     if len(crops) < settings["face"]["min_usable_frames"]:
         return {**base, "status": "unavailable", "score": None, "frames_scored": len(crops),
                 "reason": "Too few frames show one clear face for the EfficientNet-B4 model.", "evidence": []}
-    model, scores, heatmaps = build_network(checkpoint, cpu_threads), [], []
-    for start in range(0, len(crops), 8):
-        part_scores, part_maps = score_with_heatmaps(model, torch.stack([to_tensor(item["image"]) for item in crops[start:start + 8]]))
-        scores.extend(part_scores)
-        heatmaps.extend(part_maps)
-    probabilities = np.array(scores)
+    model = build_network(checkpoint, cpu_threads)
+    batch = torch.stack([to_tensor(item["image"]) for item in crops])
+    probabilities, heatmaps = score_batches(model, batch, on_scores, LIVE_FRAMES if on_scores else MODEL_FRAMES)
     score = float(probabilities.mean())
     if not np.isfinite(score):
         raise ValueError("The FF++ model produced an invalid score.")
@@ -102,6 +117,7 @@ def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS):
     return {
         **base, "status": "complete", "score": score, "verdict": "FAKE" if score >= threshold else "REAL",
         "threshold": threshold, "frames_scored": len(crops),
+        "frame_scores": frame_scores([(item["frame_index"], item["timestamp"]) for item in crops], probabilities),
         "training_data": f"FaceForensics++ {settings['compression']} / {', '.join(settings['manipulations'])}",
         "warning": "Experimental FF++ model. Face-crop score; not bank-KYC validated.",
         "evidence": [evidence_item(crops[i]["image"], heatmaps[i], probabilities[i], crops[i]["frame_index"], crops[i]["timestamp"])
@@ -109,14 +125,14 @@ def predict_faces(checkpoint, video, cpu_threads=2, assets=DEFAULT_ASSETS):
     }
 
 
-def predict_video_ffpp(run, video, cpu_threads=2, assets=DEFAULT_ASSETS):
+def predict_video_ffpp(run, video, cpu_threads=2, assets=DEFAULT_ASSETS, on_scores=None):
     checkpoint = torch.load(Path(run) / "best.pt", map_location="cpu", weights_only=False)
     if uses_faces(checkpoint):
-        return predict_faces(checkpoint, video, cpu_threads, assets)
+        return predict_faces(checkpoint, video, cpu_threads, assets, on_scores)
     threshold = 0.5
     model = build_network(checkpoint, cpu_threads)
     frames = sample_frames(video)
-    probabilities, heatmaps = score_frames(model, frames)
+    probabilities, heatmaps = score_frames(model, frames, on_scores)
     score = float(np.mean(probabilities))
     if not np.isfinite(score):
         raise ValueError("The FF++ model produced an invalid score.")
@@ -126,6 +142,7 @@ def predict_video_ffpp(run, video, cpu_threads=2, assets=DEFAULT_ASSETS):
         "model_version": "ffpp-efficientnet-b4", "score": score,
         "verdict": "FAKE" if score >= threshold else "REAL", "threshold": threshold,
         "frames_scored": len(frames), "method": "full_frame",
+        "frame_scores": frame_scores([frame[:2] for frame in frames], probabilities),
         "training_data": "FaceForensics++ c23 / Deepfakes",
         "warning": "Experimental FF++ model. Full-frame score; not bank-KYC validated.",
         "evidence": [evidence_item(frames[i][2], heatmaps[i], probabilities[i], frames[i][0], frames[i][1])

@@ -19,6 +19,7 @@ MODEL_TYPE = "rawnet2"
 FEATURE_VERSION = "raw-waveform-64600-v1"
 SEGMENT = 64600  # about 4 seconds, the input length used in training
 BATCH = 4
+LIVE_BATCH = 1  # sections scored between two live updates in the app
 
 
 def model_config():
@@ -70,18 +71,20 @@ def split_segments(samples):
     return segments
 
 
-def predict_rawnet2(summary, model, samples):
+def predict_rawnet2(summary, model, samples, on_scores=None):
     segments = split_segments(samples)
     if not segments:
         return {"status": "insufficient_evidence", "score": None,
                 "reason": "The audio track has too little usable signal."}
     torch = configure_torch()
-    scores = []
+    scores, size = [], LIVE_BATCH if on_scores else BATCH
     with torch.inference_mode():
-        for offset in range(0, len(segments), BATCH):
-            output = model["network"](torch.from_numpy(np.stack(segments[offset:offset + BATCH])))
+        for offset in range(0, len(segments), size):
+            output = model["network"](torch.from_numpy(np.stack(segments[offset:offset + size])))
             # Log-softmax output: index 0 is spoof (fake), index 1 is bona fide (real).
             scores.extend(output[:, 0].exp().tolist())
+            if on_scores:
+                on_scores(scores, len(segments))
     score = float(np.mean(scores))
     if not np.isfinite(score):
         raise ValueError("Audio model produced an invalid score.")

@@ -81,11 +81,11 @@ cd ..
 .\.venv\Scripts\python.exe -m backend
 ```
 
-`--check` lists the installed models. The last command opens <http://127.0.0.1:8000>.
+After pulling new code, run `npm ci` in `frontend/` before the build if `package-lock.json` changed. `--check` lists the installed models. The last command opens <http://127.0.0.1:8000>.
 
 1. Choose **Single analysis** or **Batch analysis**.
 2. Select an MP4 of up to 50 MB and 60 seconds, with one clearly visible face.
-3. Click **Start analysis**. A 10-second clip takes about 30 seconds on the development laptop.
+3. Click **Start analysis**. The score of each frame and voice section appears as it finishes. A 10-second clip takes about 30 seconds on the development laptop.
 4. Review the result, then click **Download report** for the PDF.
 
 ### Check a video call

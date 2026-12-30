@@ -1,38 +1,47 @@
 import Icon from '../components/Icon.jsx';
-import { Button } from '../components/UI.jsx';
+import Hero from '../components/Hero.jsx';
 import SessionTable from '../components/SessionTable.jsx';
-import { batchSummaries, recentActivity, sessionMetrics } from '../lib/dashboard.js';
+import { ActivityChart, Count, Donut, Funnel, ScoreMap, Sparkline } from '../components/Charts.jsx';
+import { Button, Card, Notice } from '../components/UI.jsx';
+import { batchSummaries, finalLabel, recentActivity, sessionMetrics } from '../lib/dashboard.js';
+import { funnelOf } from '../lib/channels.js';
 import { formatDate } from '../lib/utils.js';
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+const START = [
+  { id: 'upload', name: 'Single analysis', text: 'One recorded video', icon: 'video', tone: 'picture' },
+  { id: 'batch', name: 'Batch analysis', text: 'Up to 10 videos', icon: 'batch', tone: 'blue' },
+  { id: 'call', name: 'Call analysis', text: 'A call happening now', icon: 'call', tone: 'voice' },
+];
 
-export default function OverviewPage({ isDemo, health, records, historyLoading, historyError, onRefresh, onEnter, onSingle, onHistory, onOpen }) {
+export default function OverviewPage({ isDemo, records, images, historyLoading, historyError, onRefresh, onNavigate, onReview, onOpen }) {
   const metrics = sessionMetrics(records);
-  const batches = batchSummaries(records);
-  const activity = recentActivity(records);
-  const peak = Math.max(1, ...activity.map((day) => day.total));
-  const share = metrics.total ? Math.round(metrics.fake / metrics.total * 100) : 0;
+  const suspicious = records.filter((record) => finalLabel(record) === 'SUSPICIOUS').length;
+  const days = recentActivity(records, 14);
+  const daysOf = (verdict) => recentActivity(records.filter((record) => finalLabel(record) === verdict), 14).map((day) => day.total);
+  const week = (values) => values.slice(7).reduce((sum, value) => sum + value, 0);
+  const batches = batchSummaries(records).slice(0, 4);
   const cards = [
-    { label: 'Videos analyzed', value: metrics.total, icon: 'video', detail: isDemo ? 'Sample records in this tab' : 'Saved on this workstation', tone: 'neutral' },
-    { label: 'Final result: real', value: metrics.real, icon: 'shield', detail: 'Low signal from both main models', tone: 'real' },
-    { label: 'Final result: fake', value: metrics.fake, icon: 'warning', detail: 'Flagged by a main model', tone: 'fake' },
-    { label: 'Needs review', value: metrics.review + metrics.disagreements, icon: 'scan', detail: metrics.disagreements ? `${metrics.disagreements} cross-modal disagreement${metrics.disagreements === 1 ? '' : 's'}` : 'Borderline or incomplete results', tone: 'review' },
+    { label: 'Videos checked', value: metrics.total, tone: 'picture', values: days.map((day) => day.total) },
+    { label: 'Real', value: metrics.real, tone: 'real', values: daysOf('REAL') },
+    { label: 'Suspicious', value: suspicious, tone: 'mid', values: daysOf('SUSPICIOUS') },
+    { label: 'Fake', value: metrics.fake, tone: 'fake', values: daysOf('FAKE') },
   ];
-
-  return <div className="dashboard-page">
-    <div className="dashboard-intro"><div><span className="dashboard-eyebrow"><span /> WORKSPACE OVERVIEW</span><h1>Verification dashboard</h1><p>Monitor analyzed videos and review each model finding in one place.</p></div><div className="dashboard-intro-actions"><span className={`dashboard-mode ${!isDemo && health?.ready ? 'online' : ''}`}><span />{isDemo ? 'Demo preview' : health?.ready ? 'Local models ready' : 'Models unavailable'}</span><Button onClick={onEnter} icon="plus">New batch analysis</Button></div></div>
-    {!isDemo && historyLoading && <div className="dashboard-data-state" role="status">Loading saved results…</div>}
-    {!isDemo && historyError && <div className="dashboard-data-state error" role="alert">Saved results could not be loaded: {historyError} <button onClick={onRefresh}>Retry</button></div>}
-
-    <section className="dashboard-stats" aria-label="Analysis summary">{cards.map((card) => <article className={`dashboard-stat stat-${card.tone}`} key={card.label}><div className="stat-top"><span>{card.label}</span><span className="stat-icon"><Icon name={card.icon} size={19} /></span></div><strong>{String(card.value).padStart(2, '0')}</strong><p>{card.detail}</p></article>)}</section>
-
-    <div className="dashboard-insights"><section className="dashboard-panel activity-panel"><div className="panel-heading"><div><span className="panel-eyebrow">ACTIVITY</span><h2>Analysis volume</h2><p>Videos processed over the last seven days</p></div><span className="panel-period">Last 7 days</span></div><div className="activity-chart" role="img" aria-label={`Seven-day analysis volume: ${activity.map((day) => `${dayFormat.format(day.date)} ${day.total}`).join(', ')}`}><div className="chart-grid"><span>{peak}</span><span>{Math.ceil(peak / 2)}</span><span>0</span></div><div className="chart-bars">{activity.map((day) => <div className="chart-column" key={day.date.toISOString()}><div className="chart-track"><span className="chart-bar" style={{ height: `${day.total ? Math.max(9, day.total / peak * 100) : 0}%` }}><span className="chart-bar-fake" style={{ height: `${day.total ? day.fake / day.total * 100 : 0}%` }} /></span></div><small>{dayFormat.format(day.date)}</small></div>)}</div></div><div className="chart-legend"><span><i className="legend-total" />Analyzed</span><span><i className="legend-fake" />Final result: fake</span></div></section>
-      <section className="dashboard-panel coverage-panel"><div className="panel-heading"><div><span className="panel-eyebrow">FINDINGS</span><h2>Signal breakdown</h2><p>Final results across saved videos</p></div></div><div className="coverage-content"><div className={`coverage-ring ${metrics.total ? '' : 'coverage-empty'}`} style={{ '--real-share': `${metrics.total ? metrics.real / metrics.total * 100 : 0}%`, '--fake-share': `${metrics.total ? (metrics.real + metrics.fake) / metrics.total * 100 : 0}%` }}><div><strong>{metrics.total}</strong><small>VIDEOS</small></div></div><div className="coverage-list"><div><span><i className="dot-real" />Real signal</span><strong>{metrics.real}</strong></div><div><span><i className="dot-fake" />Fake signal</span><strong>{metrics.fake}</strong></div><div><span><i className="dot-review" />Other / incomplete</span><strong>{metrics.review}</strong></div></div></div><div className="coverage-footer"><span>Audio analyzed <strong>{metrics.audio} / {metrics.total}</strong></span><span>Fake share <strong>{share}%</strong></span></div></section></div>
-
-    <section className="dashboard-panel batches-panel"><div className="panel-heading recent-heading"><div><span className="panel-eyebrow">BATCH RUNS</span><h2>Recent batches</h2><p>Every batch keeps its individual video findings.</p></div></div>{batches.length ? <div className="batch-summary-list">{batches.slice(0, 4).map((batch) => <button key={batch.id} className="batch-summary" onClick={() => onHistory(batch.id)}><span className="batch-summary-icon"><Icon name="video" size={18} /></span><span className="batch-summary-name"><strong>Batch {batch.id.slice(-6).toUpperCase()}</strong><small>{formatDate(batch.created_at)} · {batch.metrics.total} video{batch.metrics.total === 1 ? '' : 's'}</small></span><span className="batch-summary-counts"><span className="count-real">{batch.metrics.real} real signal</span><span className="count-fake">{batch.metrics.fake} fake signal</span><span className="count-review">{batch.metrics.review} other</span></span><Icon name="arrow" size={17} /></button>)}</div> : <div className="batch-summary-empty">No batch has been analyzed yet. Start a batch of up to 10 videos to see it here.</div>}</section>
-
-    <section className="dashboard-panel recent-panel"><div className="panel-heading recent-heading"><div><span className="panel-eyebrow">RECENT EVIDENCE</span><h2>Video analysis records</h2><p>Final results use EfficientNet-B4 and RawNet2. Baselines are for comparison only.</p></div><button className="panel-link" onClick={() => onHistory()}>View all sessions <Icon name="arrow" size={17} /></button></div><SessionTable records={records} onOpen={onOpen} onNew={onEnter} isDemo={isDemo} compact /></section>
-
-    <div className="dashboard-bottom"><div className="dashboard-note"><Icon name="info" size={20} /><p><strong>Research prototype.</strong> Scores can be wrong and do not verify identity. The final result uses provisional, uncalibrated rules. Uploaded video copies are deleted after analysis. {isDemo ? 'Sample summaries stay in this browser tab.' : 'Result summaries are stored locally without video files.'}</p></div><button className="dashboard-single" onClick={onSingle}><span><Icon name="scan" size={19} /></span><span>Analyze one video<small>Open the single-video workstation</small></span><Icon name="arrow" size={18} /></button></div>
+  return <div className="page">
+    {isDemo && <Notice tone="amber">Demo mode. Every score is a fixed example and no model runs. Follow README.md to start the connected app.</Notice>}
+    {!isDemo && historyLoading && <p className="hint" role="status">Loading saved results</p>}
+    {!isDemo && historyError && <Notice tone="danger">Saved results could not be loaded: {historyError} <button type="button" className="text-button" onClick={onRefresh}>Retry</button></Notice>}
+    <Hero latest={records[0]} images={images} waiting={suspicious} total={metrics.total} onSingle={() => onNavigate('upload')} onReview={onReview} onOpen={onOpen} />
+    <div className="grid four">{cards.map((card) => <Card key={card.label} className="kpi"><span>{card.label}</span><b><Count value={card.value} /></b><small>{week(card.values)} in 7 days</small><Sparkline values={card.values} tone={card.tone} /></Card>)}</div>
+    <div className="grid three">
+      <Card title="Checks in 14 days" action={<div className="chart-key"><span className="tone-picture">All</span><span className="tone-fake">Fake</span></div>}><ActivityChart days={days} /></Card>
+      <Card title="Final results"><Donut total={metrics.total} parts={[{ label: 'Real', value: metrics.real, tone: 'real' }, { label: 'Suspicious', value: suspicious, tone: 'mid' }, { label: 'Fake', value: metrics.fake, tone: 'fake' }, { label: 'No result', value: metrics.review - suspicious, tone: 'none' }]} /><p className="hint">Voice was scored in {metrics.audio} of {metrics.total} checks.</p></Card>
+      <Card title="How many videos pass each step"><Funnel steps={funnelOf(records)} /></Card>
+    </div>
+    <div className="grid two">
+      <Card title="Latest checks" action={<Button variant="secondary" onClick={() => onNavigate('history')}>All sessions</Button>}><SessionTable records={records} onOpen={onOpen} onNew={() => onNavigate('upload')} compact /></Card>
+      <div className="stack"><Card title="Score map"><ScoreMap records={records} onOpen={onOpen} /></Card>
+        <Card title="Recent batches">{batches.length ? <div className="batch-links">{batches.map((batch) => <button type="button" key={batch.id} onClick={() => onNavigate('history', batch.id)}><span><strong>Batch {batch.id.slice(-6)}</strong><small>{formatDate(batch.created_at)}, {batch.metrics.total} video{batch.metrics.total === 1 ? '' : 's'}</small></span><span className="batch-counts"><i className="tone-real">{batch.metrics.real} real</i><i className="tone-fake">{batch.metrics.fake} fake</i><i className="tone-mid">{batch.metrics.review} other</i></span></button>)}</div> : <p className="empty-line">Batches you run will be listed here.</p>}</Card></div>
+    </div>
+    <div className="grid starts">{START.map((item) => <button type="button" key={item.id} className={`glass tone-${item.tone}`} onClick={() => onNavigate(item.id)}><Icon name={item.icon} size={42} /><span>{item.name}<small>{item.text}</small></span></button>)}</div>
   </div>;
 }

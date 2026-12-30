@@ -1,15 +1,40 @@
-import Icon from '../components/Icon.jsx';
-import { Badge, Button, PageHeading, Notice } from '../components/UI.jsx';
+import { useEffect, useState } from 'react';
+import { Bars, Ring } from '../components/Charts.jsx';
+import { Button, Card, PageHeading } from '../components/UI.jsx';
 import { STAGES } from '../mocks/analyses.js';
+import { average } from '../lib/channels.js';
 import { formatSize } from '../lib/utils.js';
 
+const STEPS = [
+  { id: 'queued', label: 'In the queue' }, { id: 'opening', label: 'Open the video' }, { id: 'faces', label: 'Find the face' },
+  { id: 'picture', label: 'Check the picture' }, { id: 'voice', label: 'Check the voice' }, { id: 'deciding', label: 'Final result' },
+];
+
+function Channel({ title, model, tone, state, waiting, places }) {
+  const scores = state?.scores || [];
+  return <Card className="channel" title={title}><p className="hint">{model}</p><Ring value={average(scores)} tone={tone} label={scores.length ? 'average so far' : ''} size={170} empty={waiting} /><Bars scores={scores} total={state?.total || places} tone={tone} /><p className="hint" aria-live="polite">{scores.length ? `${scores.length} of ${state.total} finished` : 'Scores appear here as they finish.'}</p></Card>;
+}
+
 export default function ProcessingPage({ active, progress, onLeave, isDemo, health }) {
-  const audioReady = !isDemo && health?.audio_ready === true;
-  const stages = isDemo ? STAGES : [
-    { id: 'queued', label: 'Waiting for the CPU', detail: 'The backend analyzes one video at a time.' },
-    { id: 'analyzing', label: audioReady ? 'Analyzing face and audio signals' : 'Checking video and analyzing faces', detail: audioReady ? 'Extracting face frames and audio, then running the saved models.' : 'Validating the clip, extracting face frames, and running the saved model. Longer clips take more time.' },
-  ];
-  const stageIndex = stages.findIndex((item) => item.id === progress?.stage);
-  const stage = stages[stageIndex];
-  return <><PageHeading eyebrow="02 / ANALYSIS IN PROGRESS" title={isDemo ? 'Walking through the workflow.' : 'Your video is being analyzed.'}>{isDemo ? 'These are simulated stages. No model is evaluating your video.' : 'Processing stages are provided by your analysis server.'}</PageHeading><div className="processing-layout"><section className="card processing-card" aria-labelledby="processing-title"><div className="processing-visual"><div className="scan-orbit orbit-one"/><div className="scan-orbit orbit-two"/><div className="scan-core"><Icon name="scan" size={42} /></div><span className="scan-spark spark-one"/><span className="scan-spark spark-two"/></div><Badge tone={isDemo ? 'amber' : 'success'} dot>{isDemo ? 'Sample processing' : 'Processing'}</Badge><h2 id="processing-title" aria-live="polite">{stage?.label || 'Processing video'}</h2><p>{stage?.detail || 'Waiting for the next processing stage.'}</p><div className="processing-file"><Icon name="video" size={20} /><div><strong>{active.source.name}</strong><span>{formatSize(active.source.size)}</span></div><Badge>{active.id}</Badge></div><p className="processing-footnote">{isDemo ? 'The selected scenario determines the example result.' : 'You can return to the upload screen. The server job may continue.'}</p></section><section className="card stages-card"><div className="card-heading"><div><h2>Processing stages</h2></div><span className="subtle">{isDemo ? 'SIMULATED' : 'SERVER STATUS'}</span></div><ol className="processing-steps">{stages.map((item, index) => <li key={item.id} className={index < stageIndex ? 'done' : index === stageIndex ? 'current' : ''}><span className="step-marker">{index < stageIndex ? <Icon name="check" size={15} /> : index + 1}</span><div><strong>{item.label}</strong><small>{index < stageIndex ? 'Stage completed' : index === stageIndex ? 'In progress' : 'Waiting'}</small></div>{index === stageIndex && <span className="tiny-spinner" />}</li>)}</ol><div className="stages-note"><Icon name="audio" size={17} /><span>{isDemo ? 'Audio analysis is unavailable in the demo.' : audioReady ? 'Audio is checked when the video has a usable track.' : 'Audio model not installed.'}</span></div></section></div><div className="processing-bottom"><Notice>{isDemo ? 'Demo results are fixed examples, independent of the uploaded video.' : `${audioReady ? 'Visual and usable audio tracks are analyzed.' : 'Visual analysis is available.'} The uploaded copy is deleted after processing; your original video stays untouched.`}</Notice><Button variant="ghost" onClick={onLeave} icon="back">Return to upload</Button></div></>;
+  const steps = isDemo ? STAGES : STEPS;
+  const live = progress?.progress;
+  const step = Math.max(0, steps.findIndex((item) => item.id === (isDemo ? progress?.stage : progress?.status === 'running' ? live?.step || 'opening' : 'queued')));
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!active.file) return undefined;
+    const next = URL.createObjectURL(active.file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [active.file]);
+  const waitingFor = (id) => isDemo ? 'Not run' : step > steps.findIndex((item) => item.id === id) ? 'No score' : 'Waiting';
+  return <div className="page">
+    <PageHeading title={isDemo ? 'Demo check' : 'Checking the video'} action={<Button variant="secondary" onClick={onLeave}>Stop watching</Button>}>{active.source.name}{Number.isFinite(active.source.size) && `, ${formatSize(active.source.size)}`}</PageHeading>
+    <Card><ol className="steps">{steps.map((item, index) => <li key={item.id} className={index < step ? 'done' : index === step ? 'current' : ''} aria-current={index === step ? 'step' : undefined}>{item.label}</li>)}</ol></Card>
+    <div className="grid live">
+      <Card className="live-video"><div className="stage">{url ? <video src={url} autoPlay muted loop playsInline /> : <p className="stage-empty">{isDemo ? 'This example has no video.' : 'No preview for this video.'}</p>}<span className="scan-line" /><p className="stage-label">{steps[step].label}</p></div></Card>
+      <Channel title="Picture channel" model="EfficientNet-B4" tone="picture" state={live?.picture} places={8} waiting={!isDemo && !health?.ffpp_ready ? 'Not installed' : waitingFor('picture')} />
+      <Channel title="Voice channel" model="RawNet2" tone="voice" state={live?.voice} places={4} waiting={!isDemo && !health?.audio_ready ? 'Not installed' : waitingFor('voice')} />
+    </div>
+    <p className="hint">{isDemo ? 'These steps are simulated. The sample result you chose decides the score.' : 'You can open other pages while this runs. If you stop watching, the server still finishes the check and saves it in Video sessions.'}</p>
+  </div>;
 }

@@ -4,7 +4,7 @@ The React frontend sends real videos to a Python FastAPI backend. It runs the tr
 
 ## Run it on Windows
 
-1. From the project folder in PowerShell, run `cd frontend; npm run build:live; cd ..`, then `.\.venv\Scripts\python.exe -m backend`.
+1. From the project folder in PowerShell, run `cd frontend; npm ci; npm run build:live; cd ..`, then `.\.venv\Scripts\python.exe -m backend`.
 2. Wait for the browser to open at **http://127.0.0.1:8000**. Keep the app's terminal window open.
 3. Confirm the page says **Local model ready**. The audio card shows a score only for a video with usable audio and a valid local audio checkpoint.
 4. Click **Choose video**, select an MP4, and wait for the preview.
@@ -98,6 +98,8 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | `GET /docs` | FastAPI's local API documentation |
 
 `report_available` is true for a completed analysis that has a final result. [report.py](report.py) builds the PDF on request from the in-memory result, or from the saved record after a restart. Saved records hold no images, so that version says they are missing. The server does not store the PDF. A downloaded copy can contain the person's face, so handle it as personal data. Browser print and JSON export still work. Stages in live mode are `queued` and `analyzing`; the latter includes decoding, face extraction, and inference rather than simulated timed steps.
+
+While a job runs, `GET /api/analyses/{id}` also returns `progress`, for example `{"step": "picture", "picture": {"total": 8, "scores": [0.17, 0.15]}, "voice": null}`. The steps are `opening`, `faces`, `picture`, `voice` and `deciding`. The worker writes it to a small file in the job's temporary folder ([progress.py](progress.py)), which is deleted with the upload. It never enters the final result or the history.
 
 Start the backend with `.venv/Scripts/python.exe -m backend --no-browser` after `npm run build:live` in `frontend/`. For frontend hot reload, run the backend, set `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://127.0.0.1:8000` in an ignored `frontend/.env.local`, and run `npm run dev`. Development CORS allows localhost/127.0.0.1 on port 5173; use that port or deliberately adjust the allowlist. Foreign browser origins and unexpected Host headers are rejected. Bind to loopback and use **one server worker**; the job store is in memory.
 

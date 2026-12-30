@@ -49,10 +49,10 @@ def decode_video_audio(video):
     return np.frombuffer(result.stdout[:len(result.stdout) & ~1], dtype="<i2").astype(np.float32) / 32768.0
 
 
-def predict_video_audio(run, video):
+def predict_video_audio(run, video, on_scores=None):
     summary, model = load_model(run)
     samples = decode_video_audio(video)
-    result = predict_samples(summary, model, samples)
+    result = predict_samples(summary, model, samples, on_scores)
     if result["status"] == "complete":
         try:
             from .spectrogram import spectrogram_url
@@ -62,7 +62,7 @@ def predict_video_audio(run, video):
     return result
 
 
-def predict_samples(summary, model, samples):
+def predict_samples(summary, model, samples, on_scores=None):
     """Shared inference for the app and batch evaluation; no threshold fitting."""
     if samples is not None and (samples.ndim != 1 or not np.isfinite(samples).all() or len(samples) > 60 * SAMPLE_RATE):
         raise ValueError("Audio inference requires finite mono samples up to 60 seconds.")
@@ -71,7 +71,7 @@ def predict_samples(summary, model, samples):
                 "reason": "No readable audio track of at least half a second."}
     if summary.get("model_type") == "rawnet2":
         from .rawnet2 import predict_rawnet2
-        return predict_rawnet2(summary, model, samples)
+        return predict_rawnet2(summary, model, samples, on_scores)
     vectors = []
     window = 10 * SAMPLE_RATE
     for start in range(0, len(samples), window):

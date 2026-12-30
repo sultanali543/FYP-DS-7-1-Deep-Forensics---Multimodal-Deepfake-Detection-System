@@ -37,10 +37,10 @@ export async function runBatch(items, { service, scenario, batchId, onUpdate, on
           if (terminal.has(data.status)) {
             const result = { ...data, batch_id: data.batch_id || batchId || null, source: data.source || source, created_at: data.created_at || new Date().toISOString() };
             onUpdate(item.id, { status: data.status, result });
-            onResult(result);
+            onResult(result, item);
             break;
           }
-          onUpdate(item.id, { status: data.status, stage: data.stage });
+          onUpdate(item.id, { status: data.status, stage: data.stage, progress: data.progress });
           await sleep(pollDelay, signal);
         }
       } catch (error) {

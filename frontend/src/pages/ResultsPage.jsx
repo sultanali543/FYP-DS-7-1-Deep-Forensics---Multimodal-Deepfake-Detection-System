@@ -1,55 +1,54 @@
-import Icon from '../components/Icon.jsx';
-import EvidenceGallery from '../components/EvidenceGallery.jsx';
-import { Badge, Button, PageHeading, Notice, VerdictBadge } from '../components/UI.jsx';
+import { useState } from 'react';
+import ReviewPlayer from '../components/ReviewPlayer.jsx';
+import { Ring } from '../components/Charts.jsx';
+import { Button, Card, Notice, PageHeading } from '../components/UI.jsx';
+import { channelsOf, sourceKind, verdictOf } from '../lib/channels.js';
 import { formatSize, formatDuration, formatDate, scorePercent } from '../lib/utils.js';
 
-const findingCopy = {
-  FAKE: { title: 'High visual manipulation signal', description: 'This sample result flags the visual channel for further investigation.', tone: 'danger', icon: 'warning' },
-  SUSPICIOUS: { title: 'Further review is recommended', description: 'This sample result represents a borderline visual signal requiring human review.', tone: 'warning', icon: 'help' },
-  REAL: { title: 'Low visual manipulation signal', description: 'This sample result represents a low visual risk score. It does not verify identity.', tone: 'success', icon: 'shield' },
-};
+const bandText = { real: 'low signal', borderline: 'borderline', fake: 'strong fake signal' };
 
-const finalCopy = {
-  FAKE: { title: 'Final result: FAKE', tone: 'danger', icon: 'warning' },
-  SUSPICIOUS: { title: 'Final result: SUSPICIOUS', tone: 'warning', icon: 'help' },
-  REAL: { title: 'Final result: REAL', tone: 'success', icon: 'shield' },
-};
-
-const bandCopy = { real: 'Low signal', borderline: 'Borderline signal', fake: 'Strong fake signal' };
-
-function VisualScoreCard({ band, title, model, fallback, experimental = false, demo = false }) {
-  const value = model || fallback;
-  const available = value?.status === 'complete' && Number.isFinite(value.score);
-  return <section className="card score-card">
-    <div className="score-label"><span><Icon name="scan" size={19} />{title}</span><Badge tone={available ? (demo ? 'amber' : experimental ? 'success' : 'neutral') : undefined}>{available ? (demo ? 'Sample score' : experimental ? 'Main model' : 'Comparison only') : 'Unavailable'}</Badge></div>
-    {available ? <><div className="score-value">{scorePercent(value.score)}<span>fake-class signal</span></div><div className="score-meter" aria-hidden="true"><span style={{ width: `${value.score * 100}%` }} /></div><div className="meter-labels"><span>Lower signal</span><span>Higher signal</span></div><h3>{bandCopy[band] || `${value.verdict} · threshold ${scorePercent(value.threshold)}`}</h3><p>{demo ? 'Fixed demo value; independent of any uploaded video.' : experimental ? `Used in the final result. Scores ${value.method === 'face_crop' ? 'face crops' : 'full frames'}; not validated on bank KYC video.` : 'Not used in the final result. Shown to compare with the main model.'}</p></> : <><div className="audio-unavailable"><span className="audio-line"/><Icon name="scan" size={28} /><span className="audio-line"/></div><h3>Model result unavailable</h3><p>{value?.reason || (demo ? 'The demo does not run this model.' : 'This model did not return a score.')}</p></>}
-  </section>;
+function reasonOf(result) {
+  if (result.status !== 'complete') return result.error || result.reason || 'The service could not produce a usable result. Try another video.';
+  if (result.mode === 'demo') return 'This is a fixed sample score. No model looked at a video.';
+  return result.final?.reason || 'This result was saved before final decisions were added. Analyze the video again.';
 }
 
-export default function ResultsPage({ result, previewUrl, onNew, onRetry, onReport, onJson, onBackendReport, downloading }) {
+function Limit({ name, tone, channel }) {
+  return <><dt className={`tone-${tone}`}>{name}</dt><dd>{channel.fakeFrom ? `Real below ${scorePercent(channel.realBelow)}, strong fake signal from ${scorePercent(channel.fakeFrom)}. This video: ${bandText[channel.band]}.` : 'No score from the main model.'}</dd></>;
+}
+
+export default function ResultsPage({ result, file, newLabel, onNew, onRetry, onSummary, onJson, onReport, downloading }) {
+  const [copied, setCopied] = useState(false);
   const demo = result.mode === 'demo';
   const complete = result.status === 'complete';
-  const final = demo ? null : result.final;
-  const finding = demo ? findingCopy[result.visual?.verdict] || findingCopy.SUSPICIOUS : finalCopy[final?.verdict] || { title: 'No final result', tone: 'warning', icon: 'help' };
-  const models = result.visual_models || {};
-  const baseline = models.baseline || result.visual;
-  const ffpp = models.ffpp;
-  const ffppAvailable = ffpp?.status === 'complete' && Number.isFinite(ffpp.score);
-  const audioAvailable = result.audio?.status === 'complete' && Number.isFinite(result.audio.score);
-  const audioState = demo ? 'Not run in demo' : audioAvailable ? 'Available' : result.audio?.status === 'insufficient_evidence' ? 'No usable audio' : result.audio?.status === 'unavailable' ? 'Unavailable' : 'Not installed';
-  const audioDescription = demo ? 'Demo mode does not run the audio model or check whether it is installed. Follow README.md in the project folder to start the connected app.' : audioAvailable ? `${final?.audio?.band === 'unavailable' ? 'This audio model is not used in the final result.' : 'RawNet2 is used in the final result. It does not verify identity.'}` : result.audio?.reason || 'The audio model has not been trained or installed here.';
-  return <>
-    <PageHeading eyebrow="03 / SESSION FINDINGS" title="Your analysis, in focus." action={<Button variant="secondary" onClick={onNew} icon="plus">New analysis</Button>}>Session <span className="mono">{result.id}</span> <span className="inline-dot">·</span> {formatDate(result.created_at)}</PageHeading>
-    {demo && <Notice tone="amber">No model analyzed this video. The selected demo scenario determines the label and sample score. To test your video with the trained models, follow README.md in the project folder to start the connected app, then upload it there.</Notice>}
-    {!demo && <Notice tone="amber">The final result uses only the main models: EfficientNet-B4 for video and RawNet2 for audio. Its cut-offs are provisional and it can be wrong, so a person should review the video. The ResNet18 baseline is shown for comparison only.</Notice>}
-    {!demo && result.cleanup_warning && <Notice tone="danger">{result.cleanup_warning}</Notice>}
-    {!demo && result.history_warning && <Notice tone="danger">{result.history_warning}</Notice>}
-    {!complete && audioAvailable && <Notice>Audio model: {result.audio.verdict} at {scorePercent(result.audio.score)}. Visual evidence was insufficient, so there is no final result.</Notice>}
-    {!complete ? <section className="card incomplete-card"><span className={`incomplete-icon ${result.status === 'failed' ? 'danger' : 'warning'}`}><Icon name={result.status === 'failed' ? 'warning' : 'scan'} size={32} /></span><VerdictBadge status={result.status} /><h2>{result.status === 'failed' ? 'This analysis couldn’t be completed.' : 'There isn’t enough evidence for a final result.'}</h2><p>{result.error || result.reason || 'The service could not produce a usable result. Try another video.'}</p>{ffppAvailable && <p>FF++ EfficientNet-B4 result: {ffpp.verdict} at {scorePercent(ffpp.score)}. No clear face was found, so this score is not used.</p>}<div className="button-row"><Button onClick={onRetry} icon="refresh">Try again</Button><Button variant="secondary" onClick={onNew}>Choose another video</Button></div></section> : <>
-      <section className={`verdict-panel verdict-${finding.tone}`}><span className="verdict-symbol"><Icon name={finding.icon} size={28} /></span><div className="verdict-copy"><span className="eyebrow">{demo ? 'SAMPLE VISUAL FINDING' : 'FINAL RESULT · MAIN MODELS'}</span><h2>{finding.title}</h2><p>{demo ? finding.description : final?.reason || 'This result was saved before final decisions were added. Analyze the video again.'}</p></div><Badge tone={finding.tone} dot>{demo ? `Sample: ${result.visual.verdict}` : final?.verdict || 'Not available'}</Badge><div className="verdict-scope"><Icon name="scan" size={15} />{demo ? 'Visual result' : `B4 ${scorePercent(final?.visual?.score)} · RawNet2 ${scorePercent(final?.audio?.score)}`}</div></section>
-      <div className="score-grid"><VisualScoreCard title="EfficientNet-B4 · video" model={ffpp} band={final?.visual?.band} experimental demo={demo} /><section className="card score-card audio-score"><div className="score-label"><span><Icon name="audio" size={19} />{final?.audio?.band && final.audio.band !== 'unavailable' ? 'RawNet2 · audio' : 'Audio analysis'}</span><Badge tone={final?.audio?.band && final.audio.band !== 'unavailable' ? 'success' : 'neutral'}>{final?.audio?.band && final.audio.band !== 'unavailable' ? 'Main model' : audioState}</Badge></div><div className="audio-unavailable">{audioAvailable ? <strong className="audio-live-score">{scorePercent(result.audio.score)}</strong> : <><span className="audio-line"/><Icon name="audio" size={28} /><span className="audio-line"/></>}</div><h3>{audioAvailable ? bandCopy[final?.audio?.band] || `Audio verdict: ${result.audio.verdict}` : 'Audio result unavailable'}</h3><p>{audioDescription}</p></section><VisualScoreCard title="ResNet18 baseline" model={baseline} fallback={result.visual} demo={demo} /></div>
-    </>}
-    <div className="results-detail-grid"><section className="card source-card"><div className="card-heading"><div><Icon name="video" size={18} /><h2>Source session</h2></div><Badge>{result.source.kind === 'example' ? 'Example' : 'Upload'}</Badge></div>{previewUrl ? <video className="result-video" src={previewUrl} controls playsInline preload="metadata" /> : <div className="source-placeholder"><span><Icon name="video" size={31} /></span><strong>{result.source.kind === 'example' ? 'Example session' : 'Video preview not retained'}</strong><p>{result.source.kind === 'example' ? 'No video is attached to this sample record.' : 'Recent sessions retain result metadata. Upload the original video to preview it again.'}</p></div>}<div className="source-metadata"><strong title={result.source.name}>{result.source.name}</strong><span>{formatSize(result.source.size)} <span>·</span> {formatDuration(result.source.duration)}</span></div></section><div className="findings-column"><EvidenceGallery items={result.evidence} /><section className="card record-card"><div className="card-heading"><div><Icon name="file" size={18} /><h2>Analysis record</h2></div><Badge>{demo ? 'Sample' : 'Summary'}</Badge></div><div className="record-body"><div><span>Baseline model</span><strong>{result.visual?.model_version || result.model_version || 'Unavailable'}</strong></div>{ffpp && <div><span>FF++ model</span><strong>{ffpp.model_version || ffpp.status || 'Unavailable'}</strong></div>}{!demo && <><div><span>Usable face frames</span><strong>{Number.isInteger(result.usable_frames) ? `${result.usable_frames} / ${result.sampled_frames} sampled` : 'Unavailable'}</strong></div>{Number.isFinite(result.visual?.threshold) && <div><span>Baseline FAKE threshold</span><strong>{(result.visual.threshold * 100).toFixed(2)}%</strong></div>}<div><span>Uploaded backend copy</span><strong>{result.upload_deleted ? 'Deleted after analysis' : 'Deletion not confirmed'}</strong></div></>}<div><span>SHA-256 fingerprint</span><strong className="hash-value">{result.sha256 || 'Not generated'}</strong></div><div><span>Report signature</span><strong>Not provided</strong></div></div></section></div></div>
-    <section className="report-action-card"><span className="report-action-symbol"><Icon name="file" size={24} /></span><div><h3>{demo ? 'Keep a sample analysis record.' : 'Keep an analysis report.'}</h3><p>{demo ? 'Review a printable report or export this demo result as JSON.' : result.report_available ? 'Download the unsigned PDF report, print a summary, or export the result as JSON.' : 'Print an unsigned summary or export the actual result as JSON.'}</p></div><div className="button-row"><Button variant="ghost" onClick={onJson} icon="download">Export JSON</Button>{!demo && result.report_available && <Button variant="secondary" onClick={onBackendReport} disabled={downloading} icon="download">{downloading ? 'Preparing PDF…' : 'Download report'}</Button>}<Button onClick={onReport} icon="file" disabled={!complete}>{demo ? 'View sample report' : 'View summary'}</Button></div></section>
-  </>;
+  const verdict = verdictOf(result);
+  const { picture, voice } = channelsOf(result);
+  const ffpp = result.visual_models?.ffpp;
+  const baseline = result.visual_models?.baseline || result.visual;
+  const audio = result.audio || {};
+  return <div className="page">
+    <PageHeading title={result.source.name} action={<>{!demo && result.report_available && <Button variant="secondary" onClick={onReport} disabled={downloading} icon="download">{downloading ? 'Preparing PDF' : 'Download report'}</Button>}<Button variant="secondary" onClick={onSummary} disabled={!complete}>View summary</Button><Button variant="secondary" onClick={onJson}>Export JSON</Button><Button onClick={onNew}>{newLabel}</Button></>}>{demo ? 'Demo' : sourceKind(result)} check, {formatDate(result.created_at)}{Number.isFinite(result.source.size) && `, ${formatSize(result.source.size)}`}{Number.isFinite(result.source.duration) && `, ${formatDuration(result.source.duration)}`}</PageHeading>
+    {demo && <Notice tone="amber">No model analyzed this video. The chosen sample decides the result. Follow README.md to start the connected app.</Notice>}
+    {result.cleanup_warning && <Notice tone="danger">{result.cleanup_warning}</Notice>}
+    {result.history_warning && <Notice tone="danger">{result.history_warning}</Notice>}
+    <div className="grid two result-grid">
+      <ReviewPlayer key={result.id} result={result} file={file} />
+      <div className="stack">
+        <Card className="final"><p className="hint">{demo ? 'Sample result' : 'Final result'}</p><b className={`verdict verdict-large tone-${verdict.tone}`}>{verdict.name}</b><p>{reasonOf(result)}</p>
+          {complete ? <div className="ring-pair"><Ring value={picture.score} tone="picture" label="Picture" size={132} /><Ring value={voice.score} tone="voice" label="Voice" size={132} /></div> : <Button onClick={onRetry}>Try again</Button>}
+          {!complete && ffpp?.status === 'complete' && <p className="hint">EfficientNet-B4 gave {scorePercent(ffpp.score)}, but no clear face was found, so it is not used.</p>}
+          {!complete && audio.status === 'complete' && <p className="hint">The voice model gave {scorePercent(audio.score)}. Without picture evidence there is no final result.</p>}</Card>
+        {!demo && complete && <Card title="Limits used"><dl><Limit name="Picture" tone="picture" channel={picture} />{ffpp && ffpp.status !== 'complete' && <><dt>Why</dt><dd>{ffpp.reason}</dd></>}<Limit name="Voice" tone="voice" channel={voice} />{audio.status !== 'complete' && audio.reason && <><dt>Why</dt><dd>{audio.reason}</dd></>}{audio.status === 'complete' && voice.band === 'unavailable' && <><dt>Why</dt><dd>Another voice model gave {scorePercent(audio.score)}. It is not used in the final result.</dd></>}<dt>ResNet18</dt><dd>{scorePercent(baseline?.score)}, for comparison only</dd></dl><p className="hint">These limits are provisional and can be wrong. The voice alone cannot give Fake.</p></Card>}
+        <Card title="Check record"><dl>
+          <dt>Session</dt><dd className="mono">{result.id}</dd>
+          <dt>SHA-256</dt><dd>{result.sha256 ? <><span className="mono">{result.sha256}</span> <button type="button" className="text-button" onClick={() => navigator.clipboard?.writeText(result.sha256).then(() => setCopied(true)).catch(() => {})}>{copied ? 'Copied' : 'Copy'}</button></> : 'Not generated'}</dd>
+          {!demo && <><dt>Clear faces</dt><dd>{Number.isInteger(result.usable_frames) ? `${result.usable_frames} of ${result.sampled_frames} frames` : 'Not recorded'}</dd>
+            <dt>Models</dt><dd className="mono">{[ffpp?.model_version, audio.model_version, result.visual?.model_version || result.model_version].filter(Boolean).map((name) => <span key={name}>{name}<br /></span>)}</dd>
+            {Number.isFinite(result.visual?.threshold) && <><dt>ResNet18 limit</dt><dd>Fake from {(result.visual.threshold * 100).toFixed(2)}%</dd></>}
+            {Number.isFinite(result.elapsed_seconds) && <><dt>Time taken</dt><dd>{result.elapsed_seconds} s</dd></>}
+            <dt>Uploaded copy</dt><dd>{result.upload_deleted ? 'Deleted after the check' : 'Deletion not confirmed'}</dd></>}
+          <dt>Signature</dt><dd>Not signed</dd></dl></Card>
+      </div>
+    </div>
+  </div>;
 }

@@ -41,7 +41,8 @@ export function sessionMetrics(records) {
 export function filterSessionRecords(records, { query = '', finding = 'all', sort = 'newest' } = {}) {
   const needle = query.trim().toLocaleLowerCase();
   const filtered = records.filter((record) => {
-    if (finding !== 'all' && finalLabel(record).toLowerCase() !== finding) return false;
+    if (finding === 'call') { if (!/^call-\d{4}-/.test(record.source?.name || '')) return false; }
+    else if (finding !== 'all' && finalLabel(record).toLowerCase() !== finding) return false;
     return !needle || [record.source?.name, record.id, record.batch_id, finalLabel(record), record.audio?.verdict]
       .some((value) => String(value || '').toLocaleLowerCase().includes(needle));
   });

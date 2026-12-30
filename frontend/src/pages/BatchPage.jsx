@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import { Badge, Button, Notice, PageHeading, VerdictBadge } from '../components/UI.jsx';
-import { formatSize, scorePercent, validateVideo } from '../lib/utils.js';
+import { Duo, Ring } from '../components/Charts.jsx';
+import { Button, Card, Notice, PageHeading, Tag } from '../components/UI.jsx';
+import { ScenarioSelect } from './UploadPage.jsx';
+import { formatSize, validateVideo } from '../lib/utils.js';
+import { average, verdictOf } from '../lib/channels.js';
 import { runBatch } from '../lib/batchQueue.js';
 import { analysisService } from '../services/analysisService.js';
-import { SCENARIOS } from '../mocks/analyses.js';
 
 const MAX_BATCH = 10;
-const labels = { ready: 'Ready', rejected: 'Check file', waiting: 'Waiting for slot', uploading: 'Uploading', queued: 'Queued', running: 'Analyzing', complete: 'Complete', failed: 'Failed', insufficient_evidence: 'Insufficient evidence' };
+const labels = { ready: 'Ready', waiting: 'Waiting for a slot', uploading: 'Uploading', queued: 'In the queue', running: 'Checking', failed: 'Failed' };
 
-export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHandled, onSingle, onCall, onRecord, onOpen, onExport, onProgress }) {
+export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHandled, onRecord, onOpen, onExport, onProgress }) {
   const input = useRef(null);
   const controller = useRef(null);
   const [rows, setRows] = useState([]);
@@ -19,7 +21,7 @@ export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHan
   const [message, setMessage] = useState('');
 
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => { onProgress(running ? 'BATCH ACTIVE' : rows.length ? `${rows.length} SELECTED` : 'BATCH READY'); }, [running, rows.length, onProgress]);
+  useEffect(() => { onProgress(running ? `${rows.filter((row) => row.result || row.status === 'failed').length}/${rows.filter((row) => row.status !== 'rejected').length}` : ''); }, [running, rows, onProgress]);
   useEffect(() => { if (incomingFiles?.length) { addFiles(incomingFiles); onIncomingHandled(); } }, [incomingFiles]);
 
   function addFiles(files) {
@@ -55,7 +57,7 @@ export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHan
       await runBatch(items, {
         service: analysisService, scenario, batchId, signal: abort.signal,
         onUpdate: (id, patch) => setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row)),
-        onResult: onRecord,
+        onResult: (record, item) => onRecord(record, item.file),
       });
     } finally {
       controller.current = null;
@@ -64,22 +66,27 @@ export default function BatchPage({ isDemo, health, incomingFiles, onIncomingHan
   }
 
   const readyCount = rows.filter((row) => row.status === 'ready').length;
-  const doneCount = rows.filter((row) => ['complete', 'failed', 'insufficient_evidence'].includes(row.status)).length;
-  return <section className="batch-page">
-    <PageHeading eyebrow="02 / BATCH WORKSTATION" title="Analyze a collection of sessions.">Select up to {MAX_BATCH} MP4 files. Each video receives its own analysis and result.</PageHeading>
-    <div className="analysis-mode-switch" aria-label="Analysis mode"><button onClick={onSingle}><Icon name="scan" size={17} /> Single video</button><span className="active"><Icon name="video" size={17} /> Batch upload · up to 10 videos</span><button onClick={onCall}><Icon name="call" size={17} /> Call analysis</button></div>
-    <Notice tone="amber">{isDemo ? 'Demo mode uses fixed sample scores for every selected video. No model inference occurs.' : 'Connected mode uses the local models. The backend currently processes one video at a time while later submissions wait in its queue.'}</Notice>
-    <div className="batch-toolbar">
-      <input ref={input} className="visually-hidden" type="file" accept="video/mp4,.mp4" multiple aria-label="Choose multiple MP4 videos" onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
-      <div className={`batch-dropzone ${dragging ? 'dragging' : ''}`} onDragOver={(event) => event.preventDefault()} onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { event.preventDefault(); setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}>
-        <Icon name="upload" size={31} /><div><strong>Drop multiple KYC videos here</strong><span>MP4 · 50 MB per file · maximum {MAX_BATCH} per batch</span></div>
-        <Button variant="secondary" onClick={() => input.current?.click()} disabled={running}>Choose videos</Button>
+  const doneCount = rows.filter((row) => row.result || row.status === 'failed').length;
+  const usable = rows.filter((row) => row.status !== 'rejected').length;
+  const results = rows.filter((row) => row.result).map((row) => row.result);
+  return <div className="page">
+    <PageHeading title="Batch analysis" action={<>{isDemo && <ScenarioSelect {...{ scenario, setScenario }} disabled={running} />}<Button variant="secondary" onClick={() => onExport(results)} disabled={!results.length}>Export JSON</Button><Button variant="secondary" onClick={() => setRows([])} disabled={running || !rows.length}>Clear list</Button><Button onClick={start} disabled={!readyCount || running || (!isDemo && !health?.ready)}>{running ? 'Batch running' : 'Start batch'}</Button></>}>Up to {MAX_BATCH} videos, checked one at a time.</PageHeading>
+    {isDemo && <Notice tone="amber">Demo mode. Every video gets the same sample result, and no model runs.</Notice>}
+    {!isDemo && !health?.ready && <Notice tone="amber">{health?.reason || 'Connecting to the local models'}</Notice>}
+    <div className="grid two batch-grid">
+      <Card title="Queue">{rows.length === 0 ? <p className="empty-line">No videos yet. Add MP4 files to prepare the batch.</p> : <div className="queue">{rows.map((row) => { const verdict = row.result && verdictOf(row.result); return <div className="queue-row" key={row.id}>
+        <span className="queue-name">{row.result ? <button type="button" className="row-link" onClick={() => onOpen(row.result)}>{row.file.name}</button> : <strong>{row.file.name}</strong>}<small>{formatSize(row.file.size)}{Number.isFinite(row.result?.elapsed_seconds) && `, checked in ${row.result.elapsed_seconds} s`}</small>{row.error && <em>{row.error}</em>}</span>
+        {verdict ? <Tag tone={verdict.tone}>{verdict.name}</Tag> : row.status === 'rejected' ? <Tag tone="fake">Not accepted</Tag> : <Tag tone={row.status === 'running' ? 'picture' : 'none'}>{labels[row.status] || row.status}</Tag>}
+        {row.result ? <Duo record={row.result} /> : row.progress ? <Duo record={{ final: { visual: { score: average(row.progress.picture?.scores || []) }, audio: { score: average(row.progress.voice?.scores || []) } } }} /> : <span />}
+        {!running && ['ready', 'rejected'].includes(row.status) ? <button type="button" className="icon-button" aria-label={`Remove ${row.file.name}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}><Icon name="close" size={17} /></button> : <span />}
+      </div>; })}</div>}</Card>
+      <div className="stack">
+        <Card title="Progress" className="final"><Ring value={usable ? doneCount / usable : 0} tone="picture" label={`${doneCount} of ${usable} finished`} size={170} /></Card>
+        <Card className={rows.length ? '' : 'batch-drop'}><input ref={input} className="visually-hidden" type="file" accept="video/mp4,.mp4" multiple aria-label="Choose several MP4 videos" onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
+          <div className={`drop ${dragging ? 'dragging' : ''}`} onDragOver={(event) => event.preventDefault()} onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { event.preventDefault(); setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}><Icon name="upload" size={28} /><h2>Drop videos here</h2><p>MP4, up to 50 MB each</p><Button variant="secondary" onClick={() => input.current?.click()} disabled={running}>Choose videos</Button></div>
+          {message && <p className="field-error" role="alert">{message}</p>}</Card>
       </div>
-      <div className="batch-actions"><div><strong>{rows.length} selected</strong><span>{doneCount} finished · {readyCount} ready</span></div>{isDemo && <label>DEMO SCENARIO <select value={scenario} onChange={(event) => setScenario(event.target.value)} disabled={running}>{SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>}<Button onClick={start} disabled={!readyCount || running || (!isDemo && !health?.ready)} icon="scan">{running ? 'Batch running…' : 'Start batch'}</Button></div>
-      {message && <p className="batch-message" role="alert">{message}</p>}
     </div>
-    <div className="batch-list-head"><h2>Batch queue</h2><div>{!running && rows.length > 0 && <button className="text-button" onClick={() => setRows([])}>Clear list</button>}{doneCount > 0 && <button className="text-button" onClick={() => onExport(rows.filter((row) => row.result).map((row) => row.result))}>Export results JSON</button>}</div></div>
-    {rows.length === 0 ? <div className="batch-empty"><Icon name="video" size={32} /><strong>No videos selected</strong><span>Add MP4 files to prepare the queue.</span></div> : <div className="batch-list">{rows.map((row, index) => <article className="batch-row" key={row.id}><span className="batch-index">{String(index + 1).padStart(2, '0')}</span><span className="batch-file"><strong title={row.file.name}>{row.file.name}</strong><small>{formatSize(row.file.size)}{row.jobId ? ` · ${row.jobId}` : ''}{Number.isFinite(row.result?.elapsed_seconds) ? ` · ${row.result.elapsed_seconds}s` : ''}</small>{row.error && <em>{row.error}</em>}</span><Badge tone={row.status === 'complete' ? 'success' : row.status === 'failed' || row.status === 'rejected' ? 'danger' : row.status === 'insufficient_evidence' ? 'amber' : undefined}>{labels[row.status] || row.status}</Badge>{row.result?.final ? <VerdictBadge verdict={row.result.final.verdict} /> : isDemo && row.result?.visual?.score != null && <span className="batch-score">{scorePercent(row.result.visual.score)} <small>{row.result.visual.verdict}</small></span>}{row.result && <Button variant="secondary" onClick={() => onOpen(row.result)}>View result</Button>}{!running && ['ready', 'rejected'].includes(row.status) && <button className="icon-button" aria-label={`Remove ${row.file.name}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}><Icon name="close" size={17} /></button>}</article>)}</div>}
-    <p className="batch-footnote">Two submissions can be in flight. Processing speed depends on the backend worker and model hardware. Uploaded backend copies are deleted after each analysis; the source files stay on your computer.</p>
-  </section>;
+    <p className="hint">{isDemo ? 'Videos stay in this browser in demo mode.' : 'Uploaded copies are deleted after each check, and your own files are not changed. Reloading the page clears this queue, but finished results stay in Video sessions.'}</p>
+  </div>;
 }

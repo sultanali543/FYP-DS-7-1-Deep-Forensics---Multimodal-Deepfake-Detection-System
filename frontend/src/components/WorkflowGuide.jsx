@@ -1,16 +1,15 @@
 import { Notice } from './UI.jsx';
 
 export default function WorkflowGuide({ isDemo, audioReady = false }) {
-  return <div className="guide-content">
-    <p className="eyebrow">DEEP FORENSICS / RESEARCH PROTOTYPE</p>
-    <h3>{isDemo ? 'Explore the demonstration workflow.' : 'Run the trained models on your laptop.'}</h3>
+  return <div className="guide">
     <ol>
-      <li><strong>Choose a video.</strong><span>{isDemo ? 'Use an MP4 or try a fixed example.' : 'Use an MP4 up to 50 MB and 60 seconds, with one clearly visible face. 1080p is recommended.'}</span></li>
-      <li><strong>{isDemo ? 'Choose a demo scenario.' : 'Start analysis.'}</strong><span>{isDemo ? 'The scenario determines the sample result.' : 'The local Python backend checks face frames and, when available, the audio track using saved models.'}</span></li>
-      <li><strong>Review and export.</strong><span>Read the available model results, inspect frame coverage, export JSON, or download the unsigned PDF report.</span></li>
+      <li><strong>Add a video.</strong> {isDemo ? 'Use an MP4 or try the example.' : 'Use an MP4 up to 50 MB and 60 seconds, with one clearly visible face. For a live call, open Call analysis.'}</li>
+      <li><strong>Start the check.</strong> {isDemo ? 'The sample result you choose decides the score.' : `EfficientNet-B4 scores the picture and ${audioReady ? 'RawNet2 scores the voice' : 'the voice model is not installed here'}. Scores appear as each part finishes.`}</li>
+      <li><strong>Read the evidence.</strong> Compare the original with the heatmap, look at each frame and voice section, then read the reason.</li>
+      <li><strong>Keep a record.</strong> Download the PDF report, print a summary or export JSON.</li>
     </ol>
-    <Notice>{isDemo ? 'Demo scores are fixed examples. Follow README.md to start the connected app and run the trained models.' : 'Experimental baseline: false alarms and missed fakes are possible. REAL does not verify identity, and FAKE is a model prediction, not proof of manipulation.'}</Notice>
-    <p>{isDemo ? 'Audio detection is unavailable in demo mode.' : audioReady ? 'Audio detection is enabled for videos with a usable audio track.' : 'The audio checkpoint is not installed here.'}{!isDemo && ' Each uploaded video gets a SHA-256 fingerprint and Grad-CAM heatmaps from EfficientNet-B4. Usable audio also gets a spectrogram.'} Digital signatures are not implemented.</p>
-    {!isDemo && <p className="guide-small">The backend deletes its uploaded copy after analysis, including failed attempts. Your original file stays on your computer. Results remain in server memory until it closes and in this browser tab’s recent sessions. Keep the app window open while using it.</p>}
+    <dl><dt className="tone-real">Real</dt><dd>Both models gave a low fake signal. It does not verify who the person is.</dd><dt className="tone-mid">Suspicious</dt><dd>A score is borderline or missing, or only the voice looks fake. A person must decide.</dd><dt className="tone-fake">Fake</dt><dd>The picture model found a strong fake signal. It is a prediction, not proof.</dd></dl>
+    <Notice>{isDemo ? 'Demo scores are fixed examples. Follow README.md to start the connected app and run the trained models.' : 'The models are experimental and make mistakes in both directions. Limits are provisional and reports are not digitally signed.'}</Notice>
+    {!isDemo && <p className="hint">The server deletes its copy of the video after every check, including failed ones. Results are saved on this computer. The video, heatmaps and spectrogram stay in this browser tab until you reload it.</p>}
   </div>;
 }

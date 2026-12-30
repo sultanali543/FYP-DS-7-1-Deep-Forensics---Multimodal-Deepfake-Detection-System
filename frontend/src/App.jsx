@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AppLayout from './components/AppLayout.jsx';
+import QuickSearch from './components/QuickSearch.jsx';
 import { Button, Modal, Notice } from './components/UI.jsx';
 import ReportView from './components/ReportView.jsx';
 import UploadPage from './pages/UploadPage.jsx';
@@ -12,7 +13,10 @@ import CallPage from './pages/CallPage.jsx';
 import { analysisService } from './services/analysisService.js';
 import { exportRecord, readHistory, writeHistory, validateVideo, validateLiveMetadata } from './lib/utils.js';
 import WorkflowGuide from './components/WorkflowGuide.jsx';
-import { ProcessingStreams, EvidenceInspector } from './components/DualStreamPanel.jsx';
+import { verdictOf } from './lib/channels.js';
+
+const TITLES = { overview: 'Dashboard', upload: 'Single analysis', batch: 'Batch analysis', call: 'Call analysis', history: 'Video sessions', processing: 'Checking the video', results: 'Result' };
+const MAX_KEPT = 30;
 
 function saveDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -34,7 +38,6 @@ export default function App() {
   const [active, setActive] = useState(null);
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
-  const [previewAnalysisId, setPreviewAnalysisId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -44,14 +47,26 @@ export default function App() {
   const [history, setHistory] = useState(() => { try { return analysisService.isDemo ? readHistory(window.sessionStorage) : []; } catch { return []; } });
   const [historyLoading, setHistoryLoading] = useState(!analysisService.isDemo);
   const [historyError, setHistoryError] = useState(null);
-  const [historyQuery, setHistoryQuery] = useState('');
-  const [batchProgress, setBatchProgress] = useState('BATCH READY');
+  const [historyStart, setHistoryStart] = useState({ query: '', finding: 'all' });
+  const [batchProgress, setBatchProgress] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [finished, setFinished] = useState(null);
   const [returnView, setReturnView] = useState(null); // the page a result was opened from
   const [incomingBatchFiles, setIncomingBatchFiles] = useState(null);
   const startController = useRef(null);
   const reportController = useRef(null);
   const fileRef = useRef(file);
   fileRef.current = file;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Videos, heatmaps and spectrograms of this tab's own checks. They live in memory only.
+  const kept = useRef(new Map());
+  const keep = useCallback((record, media) => {
+    kept.current.delete(record.id);
+    kept.current.set(record.id, { record, file: media || null });
+    while (kept.current.size > MAX_KEPT) kept.current.delete(kept.current.keys().next().value);
+  }, []);
+  const forget = useCallback((ids) => { ids.forEach((id) => kept.current.delete(id)); }, []);
 
   useEffect(() => {
     if (analysisService.isDemo) return;
@@ -110,7 +125,7 @@ export default function App() {
   useEffect(() => { if (analysisService.isDemo) { try { writeHistory(window.sessionStorage, history); } catch { /* The current session still works when storage is unavailable. */ } } }, [history]);
   useEffect(() => () => { startController.current?.abort(); reportController.current?.abort(); }, []);
   useEffect(() => {
-    document.title = `${view === 'overview' ? 'Dashboard' : view === 'batch' ? 'Batch workstation' : view === 'call' ? 'Call analysis' : view === 'results' ? 'Analysis results' : view === 'history' ? 'Video sessions' : view === 'processing' ? 'Processing' : 'New analysis'} · Deep Forensics`;
+    document.title = `${TITLES[view]} · Deep Forensics`;
     window.scrollTo(0, 0);
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [view]);
@@ -122,13 +137,10 @@ export default function App() {
     let stopped = false;
     function finish(data) {
       const record = { ...data, source: data.source || active.source, created_at: data.created_at || active.created_at };
-      setResult(record);
-      setReturnView(null);
-      setHistory((old) => {
-        const updated = [record, ...old.filter((entry) => entry.id !== record.id)];
-        return analysisService.isDemo ? updated.slice(0, 20) : updated;
-      });
-      setActive(null); setView('results');
+      addRecord(record, active.file);
+      setActive(null);
+      if (viewRef.current === 'processing') { setResult(record); setReturnView(null); setView('results'); }
+      else setFinished(record);
     }
     async function poll() {
       try {
@@ -136,7 +148,7 @@ export default function App() {
         if (stopped) return;
         setProgress(data);
         if (['complete', 'failed', 'insufficient_evidence'].includes(data.status)) finish(data);
-        else timer = setTimeout(poll, 650);
+        else timer = setTimeout(poll, 400);
       } catch (error) {
         if (stopped || error.name === 'AbortError') return;
         finish({ id: active.id, status: 'failed', mode: analysisService.isDemo ? 'demo' : 'live', scope: 'visual_only', error: error.message, audio: { status: 'not_implemented', score: null }, evidence: [] });
@@ -148,13 +160,14 @@ export default function App() {
 
   function resetUpload() {
     startController.current?.abort();
-    setSubmitting(false); setActive(null); setProgress(null); setResult(null); setReturnView(null); setAppError(null); setFile(null); setSource(null); setReady(false); setFileError(null); setPreviewAnalysisId(null); setView('upload');
+    setSubmitting(false); setActive(null); setProgress(null); setResult(null); setReturnView(null); setAppError(null); setFile(null); setSource(null); setReady(false); setFileError(null); setView('upload');
   }
 
   function selectFile(nextFile) {
     const error = validateVideo(nextFile);
-    setReady(false); setSource(null); setFileError(error); setResult(null); setPreviewAnalysisId(null);
+    setReady(false); setSource(null); setFileError(error); setResult(null);
     setFile(error ? null : nextFile);
+    if (!error) analysisService.warmUp(); // loads the models while the user looks at the preview
   }
 
   const invalidatePreview = useCallback((message) => { setReady(false); setFileError(message); }, []);
@@ -172,16 +185,24 @@ export default function App() {
     try {
       const created = await analysisService.createAnalysis(example ? null : selectedFile, { scenario, source: selectedSource, signal: controller.signal });
       if (controller.signal.aborted) return;
-      setActive({ id: created.id, source: selectedSource, created_at: new Date().toISOString() });
-      setPreviewAnalysisId(created.id); setProgress({ stage: 'queued' }); setResult(null); setView('processing');
+      setActive({ id: created.id, source: selectedSource, file: example ? null : selectedFile, created_at: new Date().toISOString() });
+      setProgress({ stage: 'queued' }); setResult(null); setView('processing');
     } catch (error) { if (error.name !== 'AbortError') setAppError(error.message); }
     finally { if (startController.current === controller) { setSubmitting(false); startController.current = null; } }
   }
 
-  function navigate(nextView, query = '') {
-    if (nextView === 'history') setHistoryQuery(query);
-    if (nextView === 'upload') resetUpload();
+  function navigate(nextView, query = '', finding = 'all') {
+    setSearchOpen(false);
+    if (nextView === 'history') setHistoryStart({ query, finding });
+    if (nextView === 'upload' && active) setView('processing');
+    else if (nextView === 'upload') resetUpload();
     else { setAppError(null); setView(nextView); }
+  }
+
+  function openRecord(record, from = null) {
+    // Saved results have no images, so prefer the copy this tab still holds.
+    setSearchOpen(false); setFinished(null); setAppError(null);
+    setResult(kept.current.get(record.id)?.record || record); setReturnView(from); setView('results');
   }
 
   async function downloadBackendReport(id = result?.id) {
@@ -194,42 +215,54 @@ export default function App() {
   }
 
   function retryAnalysis() {
-    if (returnView) { setView(returnView); return; }
-    if (result?.source.kind === 'example') startAnalysis(true);
-    else if (file && ready) startAnalysis(false);
-    else resetUpload();
+    if (returnView) setView(returnView);
+    else if (result?.source.kind === 'example') startAnalysis(true);
+    else if (file && ready && kept.current.get(result.id)?.file === file) startAnalysis(false);
+    else navigate('upload');
   }
 
-  function addRecord(record) {
+  function addRecord(record, media) {
+    keep(record, media);
     setHistory((old) => {
       const updated = [record, ...old.filter((entry) => entry.id !== record.id)];
       return analysisService.isDemo ? updated.slice(0, 20) : updated;
     });
   }
 
-  function openCallResult(record, clip) {
-    // The clip stays in this tab only, so the result page can play it back.
-    setFile(clip || null); setPreviewAnalysisId(clip ? record.id : null);
-    setResult(record); setReturnView('call'); setAppError(null); setView('results');
-  }
+  useEffect(() => {
+    function shortcut(event) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (!document.querySelector('dialog[open]')) setSearchOpen(true);
+    }
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, []);
 
   const isDemo = analysisService.isDemo;
-  const busy = !!active || submitting;
+  const newest = history[0];
+  const refresh = () => { setHistoryLoading(true); refreshHistory(); };
+  const saveJson = (value, name) => saveDownload(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), name);
+  const videoReady = (metadata) => {
+    if (fileRef.current !== file) return;
+    const error = isDemo ? null : validateLiveMetadata(metadata);
+    setSource(metadata); setReady(!error); setFileError(error);
+  };
   return <>
-    <AppLayout {...{ view, isDemo, busy, health, batchProgress }} historyCount={history.length} onNavigate={navigate} onHelp={() => setHelpOpen(true)}>
-      {appError && <div className="app-error"><Notice tone="danger" icon="warning">{appError}</Notice><button className="text-button" onClick={() => setAppError(null)}>Dismiss</button></div>}
-      {view === 'overview' && <OverviewPage {...{ isDemo, health, historyLoading, historyError }} records={history} onRefresh={() => { setHistoryLoading(true); refreshHistory(); }} onEnter={() => navigate('batch')} onSingle={() => navigate('upload')} onHistory={(query) => navigate('history', query)} onOpen={(record) => { setResult(record); setReturnView(null); setPreviewAnalysisId(null); setView('results'); }} />}
-      {view === 'upload' && <UploadPage {...{ isDemo, health, scenario, setScenario, file, source, ready, submitting, fingerprint }} url={previewUrl} error={fileError} onSelect={selectFile} onBatch={() => navigate('batch')} onCall={() => navigate('call')} onBatchSelect={(files) => { setIncomingBatchFiles(files); navigate('batch'); }} onReady={(metadata) => { if (fileRef.current !== file) return; const error = isDemo ? null : validateLiveMetadata(metadata); setSource(metadata); setReady(!error); setFileError(error); }} onInvalid={invalidatePreview} onRemove={() => { setFile(null); setSource(null); setReady(false); setFileError(null); }} onStart={() => startAnalysis(false)} onExample={() => startAnalysis(true)} />}
-      <div style={{ display: view === 'batch' ? 'block' : 'none' }}><BatchPage {...{ isDemo, health }} incomingFiles={incomingBatchFiles} onIncomingHandled={() => setIncomingBatchFiles(null)} onSingle={() => navigate('upload')} onCall={() => navigate('call')} onProgress={setBatchProgress} onRecord={addRecord} onOpen={(record) => { setResult(record); setReturnView('batch'); setPreviewAnalysisId(null); setView('results'); }} onExport={(records) => saveDownload(new Blob([JSON.stringify(records.map(exportRecord), null, 2)], { type: 'application/json' }), 'deep-forensics-batch-results.json')} /></div>
-      <div style={{ display: view === 'call' ? 'block' : 'none' }}><CallPage {...{ isDemo, health, downloading }} onSingle={() => navigate('upload')} onBatch={() => navigate('batch')} onRecord={addRecord} onOpen={openCallResult} onReport={downloadBackendReport} /></div>
+    <AppLayout {...{ view, isDemo, health }} busy={submitting} historyCount={history.length} activity={{ upload: active && view !== 'processing' ? 'Live' : '', batch: batchProgress }} onNavigate={navigate} onHelp={() => setHelpOpen(true)} onSearch={() => setSearchOpen(true)}>
+      {appError && <Notice tone="danger">{appError} <button type="button" className="text-button" onClick={() => setAppError(null)}>Dismiss</button></Notice>}
+      {view === 'overview' && <OverviewPage {...{ isDemo, historyLoading, historyError }} records={history} images={newest && kept.current.get(newest.id)?.record} onRefresh={refresh} onNavigate={navigate} onReview={() => navigate('history', '', 'suspicious')} onOpen={openRecord} />}
+      {view === 'upload' && <UploadPage {...{ isDemo, health, scenario, setScenario, file, source, ready, submitting, fingerprint }} url={previewUrl} error={fileError} onSelect={selectFile} onBatchSelect={(files) => { setIncomingBatchFiles(files); navigate('batch'); }} onReady={videoReady} onInvalid={invalidatePreview} onRemove={() => { setFile(null); setSource(null); setReady(false); setFileError(null); }} onStart={() => startAnalysis(false)} onExample={() => startAnalysis(true)} />}
+      <div hidden={view !== 'batch'}><BatchPage {...{ isDemo, health }} incomingFiles={incomingBatchFiles} onIncomingHandled={() => setIncomingBatchFiles(null)} onProgress={setBatchProgress} onRecord={addRecord} onOpen={(record) => openRecord(record, 'batch')} onExport={(records) => saveJson(records.map(exportRecord), 'deep-forensics-batch-results.json')} /></div>
+      <div hidden={view !== 'call'}><CallPage {...{ isDemo, health, downloading }} onRecord={addRecord} onForget={forget} onOpen={(record) => openRecord(record, 'call')} onReport={downloadBackendReport} /></div>
       {view === 'processing' && active && <ProcessingPage {...{ active, progress, isDemo, health }} onLeave={() => { setActive(null); setProgress(null); setView('upload'); }} />}
-      {view === 'processing' && active && <ProcessingStreams isDemo={isDemo} audioReady={!isDemo && health?.audio_ready === true} />}
-      {view === 'results' && result && <ResultsPage {...{ result, downloading }} previewUrl={previewAnalysisId === result.id ? previewUrl : null} onNew={returnView ? () => setView(returnView) : resetUpload} onRetry={retryAnalysis} onReport={() => setReportOpen(true)} onJson={() => saveDownload(new Blob([JSON.stringify(exportRecord(result), null, 2)], { type: 'application/json' }), `${result.id}-result.json`)} onBackendReport={() => downloadBackendReport()} />}
-      {view === 'results' && result && <EvidenceInspector result={result} />}
-      {view === 'history' && <HistoryPage key={historyQuery} records={history} initialQuery={historyQuery} isDemo={isDemo} historyLoading={historyLoading} historyError={historyError} onRefresh={() => { setHistoryLoading(true); refreshHistory(); }} onOpen={(record) => { setResult(record); setReturnView(null); setPreviewAnalysisId(null); setAppError(null); setView('results'); }} onClear={() => setHistory([])} onNew={resetUpload} />}
+      {view === 'results' && result && <ResultsPage {...{ result, downloading }} file={kept.current.get(result.id)?.file} newLabel={returnView === 'batch' ? 'Back to batch' : returnView === 'call' ? 'Back to call' : 'New check'} onNew={() => navigate(returnView || 'upload')} onRetry={retryAnalysis} onSummary={() => setReportOpen(true)} onJson={() => saveJson(exportRecord(result), `${result.id}-result.json`)} onReport={() => downloadBackendReport()} />}
+      {view === 'history' && <HistoryPage key={`${historyStart.query}:${historyStart.finding}`} records={history} initialQuery={historyStart.query} initialFinding={historyStart.finding} {...{ isDemo, historyLoading, historyError }} onRefresh={refresh} onOpen={openRecord} onClear={() => setHistory([])} onNew={() => navigate('upload')} />}
     </AppLayout>
-    {helpOpen && <Modal title="About this workspace" onClose={() => setHelpOpen(false)} footer={<Button onClick={() => setHelpOpen(false)}>Back to workspace</Button>}><WorkflowGuide isDemo={isDemo} audioReady={health?.audio_ready === true} /></Modal>}
-    {reportOpen && result && <Modal title={result.mode === 'demo' ? 'Sample dossier preview' : 'Unsigned audit summary'} onClose={() => setReportOpen(false)} footer={<><Button variant="secondary" onClick={() => setReportOpen(false)}>Close</Button><Button icon="print" onClick={() => window.print()}>Print / Save PDF</Button></>}><ReportView result={result} /></Modal>}
+    {finished && <div className="toast" role="status"><span>Check finished: <b>{verdictOf(finished).name}</b><small>{finished.source.name}</small></span><Button onClick={() => openRecord(finished)}>Open</Button><Button variant="ghost" onClick={() => setFinished(null)}>Dismiss</Button></div>}
+    {searchOpen && <QuickSearch records={history} onNavigate={navigate} onOpen={openRecord} onClose={() => setSearchOpen(false)} />}
+    {helpOpen && <Modal title="How it works" onClose={() => setHelpOpen(false)} footer={<Button onClick={() => setHelpOpen(false)}>Close</Button>}><WorkflowGuide isDemo={isDemo} audioReady={health?.audio_ready === true} /></Modal>}
+    {reportOpen && result && <Modal title={result.mode === 'demo' ? 'Sample summary' : 'Unsigned summary'} onClose={() => setReportOpen(false)} footer={<><Button variant="secondary" onClick={() => setReportOpen(false)}>Close</Button><Button onClick={() => window.print()}>Print or save as PDF</Button></>}><ReportView result={result} /></Modal>}
     {result?.status === 'complete' && <div className="print-report"><ReportView result={result} /></div>}
   </>;
 }

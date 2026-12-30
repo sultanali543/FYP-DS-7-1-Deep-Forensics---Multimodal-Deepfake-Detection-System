@@ -61,3 +61,16 @@ def test_checkpoint_name_defaults_and_cannot_leave_the_run(tmp_path):
     summary.write_text(json.dumps({"checkpoint_file": "../epoch_96.pth"}))
     with pytest.raises(ValueError, match="checkpoint name"):
         checkpoint_path(tmp_path)
+
+
+def test_live_scores_grow_and_match_the_final_result():
+    class Loudness(torch.nn.Module):
+        def forward(self, batch):
+            fake = batch.abs().mean(dim=1).clamp(0.01, 0.99)
+            return torch.log(torch.stack([fake, 1 - fake], dim=1))
+
+    model = {"network": Loudness(), "threshold": 0.5, "threshold_source": "test"}
+    seen = []
+    live = predict_samples(SUMMARY, model, tone(13), lambda scores, total: seen.append((len(scores), total)))
+    assert seen == [(1, 3), (2, 3), (3, 3)]
+    assert live["score"] == pytest.approx(predict_samples(SUMMARY, model, tone(13))["score"], abs=1e-6)

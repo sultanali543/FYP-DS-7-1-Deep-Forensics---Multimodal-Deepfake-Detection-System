@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .config import MAX_VIDEO_FRAMES, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS
 from .fusion import combine
+from .progress import ProgressWriter
 
 
 def inspect_video(path):
@@ -65,21 +66,27 @@ def main(arguments=None):
     parser.add_argument("--ffpp-run", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
     args = parser.parse_args(arguments)
+    progress = ProgressWriter(args.output.parent)
+    progress.step("opening")
     try:
         source = inspect_video(args.video)
     except ValueError as error:
         result = {"status": "failed", "error": str(error)}
     else:
         # Reuse the exact CLI prediction path, checkpoint, crops, and threshold.
+        progress.step("faces")
         from ml.predict import predict_video
         result = {**predict_video(args.run, args.video, assets=args.assets), "source_metadata": source}
         baseline = result.get("visual")
         ffpp_result = {"status": "unavailable", "score": None,
                        "reason": "The FF++ EfficientNet-B4 checkpoint is not installed."}
         if (args.ffpp_run / "integration.json").is_file() and (args.ffpp_run / "best.pt").is_file():
+            progress.step("picture")
             try:
                 from ml.predict_ffpp import predict_video_ffpp
-                ffpp_result = predict_video_ffpp(args.ffpp_run, args.video)
+                # Without a clear face these scores are not used, so they are not shown live.
+                report = progress.scores("picture") if result["status"] == "complete" else None
+                ffpp_result = predict_video_ffpp(args.ffpp_run, args.video, on_scores=report)
             except (OSError, ValueError, RuntimeError, KeyError, ImportError):
                 ffpp_result = {"status": "unavailable", "score": None,
                                "reason": "The FF++ model could not analyze this clip; the baseline result is still available."}
@@ -90,14 +97,16 @@ def main(arguments=None):
                                   "ffpp": ffpp_result}
         from audio.active import checkpoint_path
         if checkpoint_path(args.audio_run).is_file():
+            progress.step("voice")
             try:
                 from audio.predict import predict_video_audio
-                result["audio"] = predict_video_audio(args.audio_run, args.video)
+                result["audio"] = predict_video_audio(args.audio_run, args.video, progress.scores("voice"))
             except (OSError, ValueError, RuntimeError, KeyError, ImportError, subprocess.TimeoutExpired):
                 result["audio"] = {"status": "unavailable", "score": None,
                                    "reason": "The audio model could not analyze this track."}
             if result["audio"]["status"] == "complete":
                 result["scope"] = "multimodal"
+        progress.step("deciding")
         result["final"] = combine(result)
     args.output.write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
 

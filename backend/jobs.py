@@ -16,6 +16,7 @@ import uuid
 
 from .config import ROOT
 from .history import AnalysisHistory
+from .progress import read_progress
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,7 @@ class Jobs:
         self.slots = threading.BoundedSemaphore(settings.max_active)
         self.lock = threading.Lock()
         self.records = {}
+        self.running = {}  # directory of the job being analyzed, for its live progress
 
     def reserve(self):
         return self.slots.acquire(blocking=False)
@@ -146,12 +148,17 @@ class Jobs:
 
     def get(self, identifier):
         with self.lock:
-            return deepcopy(self.records.get(identifier))
+            record = deepcopy(self.records.get(identifier))
+            # Read under the lock, so cleanup never meets an open progress file.
+            if identifier in self.running:
+                record["progress"] = read_progress(self.running[identifier])
+            return record
 
     def _analyze(self, identifier, directory):
         started = time.monotonic()
         with self.lock:
             self.records[identifier].update(status="running", stage="analyzing")
+            self.running[identifier] = directory
         try:
             prediction = self.runner(directory / "video.mp4", directory, self.settings)
         except subprocess.TimeoutExpired:
@@ -162,6 +169,8 @@ class Jobs:
         finally:
             # Cleanup finishes before the terminal result becomes visible to the browser.
             deleted = False
+            with self.lock:
+                self.running.pop(identifier, None)
             try:
                 self.discard(directory)
                 deleted = True

@@ -80,7 +80,7 @@ def test_heatmaps_reach_the_result_only_with_enough_face_evidence(tmp_path, monk
     (run / "best.pt").write_bytes(b"present")
     monkeypatch.setattr(worker, "inspect_video", lambda _: {"duration": 2, "width": 320, "height": 240})
     monkeypatch.setattr(visual_predict, "predict_video", lambda *_args, **_kwargs: {"status": status, "scope": "visual_only"})
-    monkeypatch.setattr(predict_ffpp, "predict_video_ffpp", lambda *_: {
+    monkeypatch.setattr(predict_ffpp, "predict_video_ffpp", lambda *_, **__: {
         "status": "complete", "score": 0.2, "evidence": [{"id": "grad-cam-1", "kind": "grad_cam"}]})
     output = tmp_path / "result.json"
     monkeypatch.setattr(sys, "argv", ["worker", "--video", "clip.mp4", "--output", str(output), "--run", str(tmp_path),

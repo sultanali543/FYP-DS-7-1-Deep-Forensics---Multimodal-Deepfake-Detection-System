@@ -48,3 +48,13 @@ def test_audio_baseline_score_is_not_used():
 def test_insufficient_or_failed_video_gets_no_verdict():
     assert combine(result(0.10, 0.10, status="insufficient_evidence")) is None
     assert combine({"status": "failed", "error": "bad file"}) is None
+
+
+@pytest.mark.parametrize("visual,verdict", [(0.03, "REAL"), (0.35, "SUSPICIOUS"), (0.584, "FAKE"), (None, "SUSPICIOUS")])
+def test_video_call_is_decided_by_the_picture_and_says_so(visual, verdict):
+    value = result(visual, None)
+    value["visual_models"]["ffpp"]["model_version"] = "ffpp-efficientnet-b4-faces"
+    value["audio"] = {"status": "not_checked", "score": None}
+    decision = combine(value)
+    assert decision["verdict"] == verdict and decision["audio"]["band"] == "not_checked"
+    assert decision["reason"].endswith("Video check only: the voice was not checked.")

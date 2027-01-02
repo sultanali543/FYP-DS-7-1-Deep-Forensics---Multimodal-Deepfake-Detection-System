@@ -89,7 +89,7 @@ The backend allows localhost and 127.0.0.1 on development port 5173 through CORS
 | --- | --- |
 | GET /api/health | Model readiness and version |
 | GET /api/history | Saved local result summaries for the live dashboard |
-| POST /api/analyses | Multipart file and optional batch_id; returns a string id and status queued |
+| POST /api/analyses | Multipart file, optional batch_id, and optional kind (upload or call); returns a string id and status queued |
 | GET /api/analyses/{id} | Returns id, scope, status, stage, and completed results |
 | GET /api/analyses/{id}/report | Unsigned PDF report, available when report_available is true |
 

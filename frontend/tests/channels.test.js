@@ -57,3 +57,10 @@ test('a batch passes on live scores and the file of each result', async () => {
   assert.deepEqual(seen.filter(Boolean).map((progress) => progress.picture.scores), [[.4]]);
   assert.equal(returned, file);
 });
+
+test('a voice that was left out is not shown as a missing score', () => {
+  const call = { ...live, source: { name: 'x.mp4', kind: 'call' }, final: { ...live.final, audio: { score: null, band: 'not_checked' } } };
+  assert.equal(channelsOf(call).voice.skipped, true);
+  assert.equal(channelsOf(live).voice.skipped, false);
+  assert.equal(sourceKind(call), 'Call');
+});

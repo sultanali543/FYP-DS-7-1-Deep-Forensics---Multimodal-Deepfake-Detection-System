@@ -51,7 +51,7 @@ Use an MP4 up to **50 MiB**, **60 seconds**, **60 FPS**, and **4K** (at most 384
 
 The visual baseline samples up to 12 frames and requires at least four usable face crops. **Insufficient visual evidence** has no visual verdict or score, though a usable audio track may still yield a separate audio signal. An unreadable video, timeout, or missing visual model is an error, never a fake result or an automatic demo fallback.
 
-**The final result uses provisional bands.** FAKE when the face-crop B4 is at least 0.584 (0.70 for the older full-frame B4). REAL when B4 is below 0.35 and RawNet2 is below 0.30. Everything else is SUSPICIOUS, including a missing main score, no audio track, or a RawNet2 score of 0.65 or higher without a fake B4 score. The ResNet18 and log-mel baselines never affect it. The face-crop B4 limit was [chosen on validation videos](../ml/experiments/ffpp_b4_faces_2026-12-29.md); the audio bands must still be calibrated. RawNet2 cannot give FAKE alone because [room echo makes it flag real speech](../audio/experiments/rawnet2_call_conditions_2026-12-29.md). A false alarm by B4 still reaches the final result.
+**The final result uses provisional bands.** FAKE when the face-crop B4 is at least 0.584 (0.70 for the older full-frame B4). REAL when B4 is below 0.35 and RawNet2 is below 0.30. Everything else is SUSPICIOUS, including a missing main score, no audio track, or a RawNet2 score of 0.65 or higher without a fake B4 score. The ResNet18 and log-mel baselines never affect it. The face-crop B4 limit was [chosen on validation videos](../ml/experiments/ffpp_b4_faces_2026-12-29.md); the audio bands must still be calibrated. RawNet2 cannot give FAKE alone because [room echo makes it flag real speech](../audio/experiments/rawnet2_call_conditions_2026-12-29.md). For a video call (`kind=call`) the voice is not checked: B4 decides alone with the same limits, and the result says so. A false alarm by B4 still reaches the final result.
 
 **REAL and FAKE are experimental model predictions.** Neither score is a calibrated probability of manipulation, identity fraud, or bank eligibility. False alarms and missed fakes remain possible. The visual model's [baseline report](../ml/experiments/dfdc_sample_cpu_2026-11-06.md) and [external-video diagnostic](../ml/experiments/external_video_44639_2026-11-06.md) describe its limits. The [audio robustness report](../audio/experiments/asvspoof2019_la_robustness_2026-11-12.md) includes an independent official-data subset; the new candidate was not activated because its genuine false alarms increased. Representative compressed banking-video evaluation is still needed. Connecting models does not improve their measured accuracy.
 
@@ -91,7 +91,7 @@ A forced process kill or power loss can leave a temporary directory behind. Afte
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/health` | Ready state, model version, limits, retention policy |
-| `POST /api/analyses` | Multipart `file` and optional `batch_id`; HTTP 202 with job ID |
+| `POST /api/analyses` | Multipart `file`, optional `batch_id`, and optional `kind` (`upload` or `call`; a call is checked without its voice); HTTP 202 with job ID |
 | `GET /api/analyses/{id}` | Queued/running/complete/failed/insufficient_evidence result |
 | `GET /api/analyses/{id}/report` | Unsigned PDF report; 404 for an unknown ID, 409 without a completed final result |
 | `GET /api/history` | Saved result summaries, newest first |

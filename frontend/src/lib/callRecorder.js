@@ -46,9 +46,8 @@ export function clipName(date = new Date()) {
 export function shareCall(scope = globalThis) {
   const options = {
     video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: FRAMES_PER_SECOND } },
-    // Voice filters would change the sound that the audio model scores.
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    systemAudio: 'include', windowAudio: 'window', selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
+    // The voice of a call is not checked, so its sound is never recorded.
+    audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
   };
   if (scope.CaptureController?.prototype.setFocusBehavior) {
     // Stay on this page, because the next step is to mark the person.
@@ -94,7 +93,7 @@ export function createTicker() {
 }
 
 /** Record the marked part of the shared call for a few seconds and return it as an MP4 file. */
-export function recordClip({ video, box, audioTracks = [], seconds, ticker, onSecond, signal }) {
+export function recordClip({ video, box, seconds, ticker, onSecond, signal }) {
   return new Promise((resolve, reject) => {
     if (!video.videoWidth) { reject(new Error('The shared call has no picture yet. Wait a moment and try again.')); return; }
     const area = clipArea(box, video.videoWidth, video.videoHeight);
@@ -105,8 +104,7 @@ export function recordClip({ video, box, audioTracks = [], seconds, ticker, onSe
     const draw = () => context.drawImage(video, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
     draw();
     const picture = canvas.captureStream(FRAMES_PER_SECOND);
-    const stream = new MediaStream([...picture.getVideoTracks(), ...audioTracks.filter((track) => track.readyState === 'live')]);
-    const recorder = new MediaRecorder(stream, { mimeType: clipMimeType(), videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
+    const recorder = new MediaRecorder(picture, { mimeType: clipMimeType(), videoBitsPerSecond: 6_000_000 });
     const parts = [];
     const started = performance.now();
     let shown = -1;

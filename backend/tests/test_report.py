@@ -114,3 +114,12 @@ def test_older_saved_results_gain_a_report_only_when_a_decision_is_possible():
     del old["final"]
     assert upgrade_record(old)["report_available"] is True and old["final"]["verdict"] == "FAKE"
     assert upgrade_record({"status": "complete", "visual": prediction()["visual"]})["report_available"] is False
+
+
+def test_video_call_report_says_the_voice_was_not_checked(monkeypatch):
+    _, texts = written(monkeypatch, complete(audio={"status": "not_checked", "score": None}))
+    assert "Video check only, voice not checked" in texts
+    assert "Images not included" not in texts  # no spectrogram is expected
+    assert not any("ASVspoof" in value for value in texts)
+    _, texts = written(monkeypatch, complete())
+    assert "Video check only, voice not checked" not in texts

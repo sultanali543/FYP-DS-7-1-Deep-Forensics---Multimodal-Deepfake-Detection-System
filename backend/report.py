@@ -13,7 +13,7 @@ WIDTH, HEIGHT, MARGIN, BOTTOM = 595, 842, 46, 60  # A4 in points
 INNER = WIDTH - 2 * MARGIN
 INK, MUTED, LINE, BRAND = "#14251f", "#5b6b64", "#d5dfd9", "#12584a"
 VERDICT_COLORS = {"FAKE": "#b3261e", "SUSPICIOUS": "#8a5a00", "REAL": "#1d6b3c"}
-BANDS = {"fake": "High fake signal", "real": "Low fake signal", "borderline": "Borderline", "unavailable": "Not available"}
+BANDS = {"fake": "High fake signal", "real": "Low fake signal", "borderline": "Borderline", "unavailable": "Not available", "not_checked": "Not checked"}
 LOCK = threading.Lock()  # Matplotlib is not thread-safe.
 
 
@@ -149,6 +149,8 @@ def _model_rows(result):
     def main(name, channel, scored):
         channel = final.get(channel) or {}
         band = channel.get("band", "unavailable")
+        if band == "not_checked":
+            return name, "Not checked", "No score", "The voice is not checked in video calls", "No"
         if band == "unavailable":
             return name, scored, "Not available", "Not available", "Yes"
         limits = f"{BANDS[band]} (low below {channel['real_below'] * 100:.3g}%, high from {channel['fake_from'] * 100:.3g}%)"
@@ -180,6 +182,7 @@ def build_report(result, generated=None):
 def _build(result, generated):
     source, final = result.get("source") or {}, result["final"]
     models, audio = result.get("visual_models") or {}, result.get("audio") or {}
+    voice_skipped = (final.get("audio") or {}).get("band") == "not_checked"
     page = _Document(f"Deep Forensics · Unsigned research report · {result['id']}")
     page.y += 14
     page.text("Deep Forensics", MARGIN, page.y, 17, BRAND, True)
@@ -193,6 +196,8 @@ def _build(result, generated):
     page.box(MARGIN, page.y, 5, height, color)
     page.text("FINAL RESULT", MARGIN + 20, page.y + 18, 7.5, MUTED, True)
     page.text(final["verdict"], MARGIN + 20, page.y + 40, 19, color, True)
+    if voice_skipped:
+        page.text("Video check only, voice not checked", WIDTH - MARGIN - 20, page.y + 40, 10, INK, True, align="right")
     for number, line in enumerate(reason):
         page.text(line, MARGIN + 20, page.y + 57 + number * 15, 10)
     page.y += height + 6
@@ -244,8 +249,10 @@ def _build(result, generated):
     page.heading("Limits of this report", 105)
     for line in (
         "The models can miss fakes and can flag real videos. They have not been validated on bank KYC videos.",
-        f"EfficientNet-B4 was trained on {trained_on}. RawNet2 was trained on ASVspoof 2019 LA speech.",
-        "The limits used for the final result are provisional. The audio limits have not been calibrated.",
+        *(("This is a video call, so only the picture was checked. A fake voice would not be found.",
+           f"EfficientNet-B4 was trained on {trained_on}. Its limits are provisional.") if voice_skipped else
+          (f"EfficientNet-B4 was trained on {trained_on}. RawNet2 was trained on ASVspoof 2019 LA speech.",
+           "The limits used for the final result are provisional. The audio limits have not been calibrated.")),
         "The SHA-256 fingerprint shows whether a file is the same one that was analyzed. It does not show that the video is genuine.",
         "This report has no digital signature, so changes made to it later cannot be detected.",
     ):
@@ -279,8 +286,9 @@ def _build(result, generated):
         page.y += height + 4
         page.paragraph("Brighter means louder. This is a picture of the sound the audio model scored. It does not show why "
                        "the score was given.", 8.5, MUTED, 0)
-    if not heatmaps or spectrogram is None:
-        missing = " and ".join(name for name, absent in (("Grad-CAM heatmaps", not heatmaps), ("an audio spectrogram", spectrogram is None)) if absent)
+    no_spectrogram = spectrogram is None and not voice_skipped
+    if not heatmaps or no_spectrogram:
+        missing = " and ".join(name for name, absent in (("Grad-CAM heatmaps", not heatmaps), ("an audio spectrogram", no_spectrogram)) if absent)
         page.heading("Images not included")
         page.paragraph(f"This report has no {missing.replace(' and an', ' or')}. These images show the person's face and speech, so they are kept only "
                        "while the app is open. Analyze the video again to include any that the models can produce.", 9, INK, 0)

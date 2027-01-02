@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boxFromPoints, callSupport, clipArea, clipMimeType, clipName, setCaptureRate } from '../src/lib/callRecorder.js';
+import { boxFromPoints, callSupport, clipArea, clipMimeType, clipName, setCaptureRate, shareCall } from '../src/lib/callRecorder.js';
 import { runBatch } from '../src/lib/batchQueue.js';
 import { createAnalysisService } from '../src/services/analysisService.js';
 
@@ -58,4 +58,16 @@ test('warming up never fails an analysis and never runs in demo mode', async () 
   assert.deepEqual(calls, [['http://x/api/warmup', 'POST']]);
   assert.equal(await createAnalysisService({ useMocks: false, baseUrl: 'http://x', fetcher: async () => { throw new Error('down'); } }).warmUp(), false);
   assert.equal(await createAnalysisService({ useMocks: true, fetcher: async () => assert.fail('demo must not call the backend') }).warmUp(), false);
+});
+
+test('a call clip is sent as a call, without sound', async () => {
+  let options;
+  await shareCall({ navigator: { mediaDevices: { getDisplayMedia: (value) => { options = value; } } } });
+  assert.equal(options.audio, false);
+  const kinds = [];
+  const fetcher = async (_, { body }) => { kinds.push(body.get('kind')); return new Response('{"id":"a","status":"queued"}', { status: 202 }); };
+  const service = createAnalysisService({ useMocks: false, baseUrl: 'http://x', fetcher });
+  await service.createAnalysis(new Blob(['x']), { kind: 'call' });
+  await service.createAnalysis(new Blob(['x']), { kind: 'upload' });
+  assert.deepEqual(kinds, ['call', null]);
 });

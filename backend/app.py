@@ -157,15 +157,18 @@ def create_app(settings=None, *, runner=None, readiness=model_readiness):
         directory = None
         submitted = False
         try:
-            async with request.form(max_files=1, max_fields=1, max_part_size=1024) as form:
+            async with request.form(max_files=1, max_fields=2, max_part_size=1024) as form:
                 file = form.get("file")
-                if len(form) != len(set(form.keys())) or any(key not in {"file", "batch_id"} for key in form.keys()):
-                    raise HTTPException(400, "Upload one MP4 with an optional batch identifier.")
-                if not isinstance(file, UploadFile) or set(form.keys()) not in ({"file"}, {"file", "batch_id"}):
+                if len(form) != len(set(form.keys())) or any(key not in {"file", "batch_id", "kind"} for key in form.keys()):
+                    raise HTTPException(400, "Upload one MP4 with an optional batch identifier and kind.")
+                if not isinstance(file, UploadFile):
                     raise HTTPException(422, "Upload one MP4 using the file field.")
                 batch_id = form.get("batch_id")
                 if batch_id is not None and (not isinstance(batch_id, str) or not re.fullmatch(r"BATCH-[a-f0-9]{12}", batch_id)):
                     raise HTTPException(422, "Invalid batch identifier.")
+                kind = form.get("kind", "upload")
+                if kind not in ("upload", "call"):
+                    raise HTTPException(422, "Invalid kind. Use upload or call.")
                 name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
                 name = "".join(c for c in name if c.isprintable())[-180:]
                 if not name.lower().endswith(".mp4") or file.content_type not in {None, "", "video/mp4", "application/mp4", "application/octet-stream"}:
@@ -188,7 +191,7 @@ def create_app(settings=None, *, runner=None, readiness=model_readiness):
                     raise HTTPException(400, "This video is empty. Choose another MP4.")
                 if len(header) < 12 or header[4:8] != b"ftyp":
                     raise HTTPException(415, "The file contents are not a supported MP4. Renaming a file is not enough.")
-            jobs.submit(identifier, directory, {"kind": "upload", "name": name, "size": size, "duration": None},
+            jobs.submit(identifier, directory, {"kind": kind, "name": name, "size": size, "duration": None},
                         sha256=digest.hexdigest(), batch_id=batch_id)
             submitted = True
             return {"id": identifier, "status": "queued"}

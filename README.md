@@ -92,12 +92,14 @@ After pulling new code, run `npm ci` in `frontend/` before the build if `package
 
 Use Chrome or Edge on a computer. Tell the other person that you will record a few seconds, and get their permission first.
 
-1. Open **Call analysis** and click **Choose call window**. Pick the call's browser tab, or the whole screen for WhatsApp or Zoom, and turn on the sound option.
+1. Open **Call analysis** and click **Choose call window**. Pick the call's browser tab, or the whole screen for WhatsApp or Zoom.
 2. Drag a box around the other person's video.
 3. Click **Open floating button**, then go back to the call. The button stays on top of other windows.
 4. Click the button. The app records 5, 8 or 10 seconds, checks the clip and shows the result there, with the PDF report.
 
-In tests on the development laptop, the result came 10 to 17 seconds after an 8-second recording. The app cannot record calls on a phone. Without shared sound, the voice is not checked and a call cannot be marked Real.
+In tests on the development laptop, the result came 10 to 17 seconds after an 8-second recording. The app cannot record calls on a phone.
+
+**A call check covers the video only.** EfficientNet-B4 decides, and the sound of the call is not recorded. The result and the PDF report say "voice not checked", because a fake voice would not be found. RawNet2 [flags real speech in calls](audio/experiments/rawnet2_call_conditions_2026-12-29.md), so checking the voice of a call needs a retrained model. Uploaded videos still use both models.
 
 Keep PowerShell open while you use the app. Press **Ctrl+C** to stop it.
 

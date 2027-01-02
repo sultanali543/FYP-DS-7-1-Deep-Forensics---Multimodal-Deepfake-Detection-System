@@ -48,6 +48,7 @@ def wait_for_job():
     idle.daemon = True
     idle.start()
     import audio.predict  # noqa: F401
+    import audio.antideepfake  # noqa: F401
     import audio.rawnet2  # noqa: F401
     import ml.predict  # noqa: F401
     import ml.predict_ffpp  # noqa: F401

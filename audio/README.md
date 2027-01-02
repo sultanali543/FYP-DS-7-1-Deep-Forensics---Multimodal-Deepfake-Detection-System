@@ -1,6 +1,6 @@
-# ASVspoof 2019 LA audio models
+# Audio models
 
-The project has two audio models: the CPU log-mel baseline described first, and [RawNet2](#rawnet2-gpu-trained-optional-active-model), which is stronger on the official evaluation data.
+The app uses the published [AntiDeepfake Wav2Vec2](#antideepfake-wav2vec2-active-voice-model) model. The project also trained two models on ASVspoof 2019 LA: the CPU log-mel baseline described first, and [RawNet2](#rawnet2-gpu-trained-optional-active-model).
 
 For the channel-robustness experiment, independent evaluation, and selecting a verified model in the connected app, see [the audio robustness guide](ROBUSTNESS.md). The original baseline remains available for comparison and rollback.
 
@@ -34,7 +34,20 @@ Dataset/source references: [official 2019 evaluation plan](https://www.asvspoof.
 
 ## Spectrogram
 
-After a completed audio score, the app shows a [spectrogram](spectrogram.py) of the decoded 16 kHz track: time from left to right, 0 to 8 kHz from bottom to top, and brightness from 80 dB below the loudest point up to that point. It uses 25 ms windows every 10 ms. It is a picture of the sound, not a model explanation: RawNet2 reads the raw waveform and never sees this image.
+After a completed audio score, the app shows a [spectrogram](spectrogram.py) of the decoded 16 kHz track: time from left to right, 0 to 8 kHz from bottom to top, and brightness from 80 dB below the loudest point up to that point. It uses 25 ms windows every 10 ms. It is a picture of the sound, not a model explanation: the voice model reads the raw waveform and never sees this image.
+
+## AntiDeepfake Wav2Vec2 (active voice model)
+
+`audio/wav2vec.py` runs the Wav2Vec2-Large model published by NII, and `audio/antideepfake.py` connects it to the app. It scores sections of about 4 seconds and averages the fake score. On In-the-Wild its EER is 1.91%; RawNet2 had 45.16%. See [the results and limits](experiments/antideepfake_wav2vec2_2027-01-02.md).
+
+The ignored folder `data/runs/audio_antideepfake/` needs `w2v_large.ckpt` (1.27 GB, [from Zenodo](https://zenodo.org/records/15580543), MD5 `70bced5c38a06295ad01a9dc863dd9f7`), `training_summary.json`, `threshold.json` and `release_decision.json`. Copy the three JSON files from a team laptop. The licence is CC BY-NC-SA 4.0: credit NII, and do not use the model commercially.
+
+```powershell
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_antideepfake
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2   # go back
+```
+
+Restart the app after switching models.
 
 ## RawNet2 (GPU-trained, optional active model)
 
@@ -60,7 +73,9 @@ On the [2021 LA evaluation set](experiments/rawnet2_v1_2021la_2026-12-29.md), Ra
 
 Restart the app after switching models.
 
-## RawNet2 v2 (retraining, not trained yet)
+## RawNet2 v2 (experiment, not used in the app)
+
+v2 was trained and tested on 31 December 2026. [It misses too many fakes](experiments/rawnet2_v2_2026-12-31.md), so the app does not use it. The steps below repeat the training.
 
 v1 [depends on the quiet edges of the ASVspoof clips](experiments/rawnet2_call_conditions_2026-12-29.md). To retrain, upload `audio/notebooks/rawnet2_v2_training.ipynb` to the university Jupyter server and run its cells in order. The notebook contains a copy of `audio/notebooks/rawnet2_v2.py`; a test keeps the two the same.
 

@@ -58,3 +58,11 @@ def test_video_call_is_decided_by_the_picture_and_says_so(visual, verdict):
     decision = combine(value)
     assert decision["verdict"] == verdict and decision["audio"]["band"] == "not_checked"
     assert decision["reason"].endswith("Video check only: the voice was not checked.")
+
+
+def test_wav2vec_voice_model_is_used_and_named():
+    version = "antideepfake-w2v-large-test"
+    assert combine(result(0.10, 0.10, audio_model=version))["verdict"] == "REAL"
+    decision = combine(result(0.10, 0.99, audio_model=version))
+    assert decision["verdict"] == "SUSPICIOUS" and decision["audio"]["model"] == "Wav2Vec2"
+    assert decision["reason"].startswith("Wav2Vec2 found a strong fake signal in the voice.")

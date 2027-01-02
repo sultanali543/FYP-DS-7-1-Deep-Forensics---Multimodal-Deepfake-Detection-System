@@ -19,6 +19,9 @@ def load_model(run):
     if summary.get("model_type") == "rawnet2":
         from .rawnet2 import load_rawnet2
         return summary, load_rawnet2(run, summary)
+    if summary.get("model_type") == "antideepfake-wav2vec2":
+        from .antideepfake import load_antideepfake
+        return summary, load_antideepfake(run, summary)
     model_path = run / "model.joblib"
     if sha256_file(model_path) != summary["checkpoint_sha256"]:
         raise ValueError("Audio checkpoint checksum mismatch.")
@@ -72,6 +75,9 @@ def predict_samples(summary, model, samples, on_scores=None):
     if summary.get("model_type") == "rawnet2":
         from .rawnet2 import predict_rawnet2
         return predict_rawnet2(summary, model, samples, on_scores)
+    if summary.get("model_type") == "antideepfake-wav2vec2":
+        from .antideepfake import predict_antideepfake
+        return predict_antideepfake(summary, model, samples, on_scores)
     vectors = []
     window = 10 * SAMPLE_RATE
     for start in range(0, len(samples), window):

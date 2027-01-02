@@ -4,7 +4,7 @@ export default function WorkflowGuide({ isDemo, audioReady = false }) {
   return <div className="guide">
     <ol>
       <li><strong>Add a video.</strong> {isDemo ? 'Use an MP4 or try the example.' : 'Use an MP4 up to 50 MB and 60 seconds, with one clearly visible face. For a live call, open Call analysis.'}</li>
-      <li><strong>Start the check.</strong> {isDemo ? 'The sample result you choose decides the score.' : `EfficientNet-B4 scores the picture and ${audioReady ? 'RawNet2 scores the voice' : 'the voice model is not installed here'}. Scores appear as each part finishes.`}</li>
+      <li><strong>Start the check.</strong> {isDemo ? 'The sample result you choose decides the score.' : `EfficientNet-B4 scores the picture and ${audioReady ? 'the voice model scores the voice' : 'the voice model is not installed here'}. Scores appear as each part finishes.`}</li>
       <li><strong>Read the evidence.</strong> Compare the original with the heatmap, look at each frame and voice section, then read the reason.</li>
       <li><strong>Keep a record.</strong> Download the PDF report, print a summary or export JSON.</li>
     </ol>

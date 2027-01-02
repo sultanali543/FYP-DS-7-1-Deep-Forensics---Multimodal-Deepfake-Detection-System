@@ -71,7 +71,9 @@ def test_only_the_main_models_are_marked_as_used():
     assert [rows[name][-1] for name in ("EfficientNet-B4", "RawNet2", "ResNet18 baseline")] == ["Yes", "Yes", "No"]
     other = _model_rows(complete(audio={"status": "complete", "score": 0.9, "verdict": "FAKE", "threshold": 0.5, "model_version": "audio-baseline"}))
     rows = {row[0]: row for row in other}
-    assert rows["RawNet2"][2] == "Not available" and rows["Audio baseline"][-1] == "No"
+    assert rows["Voice model"][2] == "Not available" and rows["Audio baseline"][-1] == "No"
+    wav2vec = complete(audio={"status": "complete", "score": 0.1, "verdict": "REAL", "threshold": 0.5, "model_version": "antideepfake-w2v-test"})
+    assert {row[0]: row for row in _model_rows(wav2vec)}["Wav2Vec2"][-1] == "Yes"
 
 
 def test_difficult_text_and_missing_or_damaged_values_still_make_a_report(monkeypatch):

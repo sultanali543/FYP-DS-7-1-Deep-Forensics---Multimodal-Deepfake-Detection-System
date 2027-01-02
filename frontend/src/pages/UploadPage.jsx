@@ -1,6 +1,7 @@
 import VideoUploader from '../components/VideoUploader.jsx';
 import { Card, Notice, PageHeading, Tag } from '../components/UI.jsx';
 import { SCENARIOS } from '../mocks/analyses.js';
+import { voiceModelName } from '../lib/channels.js';
 
 export function ScenarioSelect({ scenario, setScenario, disabled }) {
   return <label className="field">Sample result<select value={scenario} onChange={(event) => setScenario(event.target.value)} disabled={disabled}>{SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>;
@@ -10,7 +11,7 @@ export default function UploadPage({ isDemo, health, scenario, setScenario, file
   const live = !isDemo && health?.ready === true;
   const models = [
     { name: 'EfficientNet-B4', text: health?.ffpp_model_version === 'ffpp-efficientnet-b4-faces' ? 'Picture, on face crops' : 'Picture, on 8 frames', ready: health?.ffpp_ready, tone: 'picture' },
-    { name: 'RawNet2', text: 'Voice, in 4-second sections', ready: health?.audio_ready, tone: 'voice' },
+    { name: voiceModelName(health?.audio_model_version), text: 'Voice, in 4-second sections', ready: health?.audio_ready, tone: 'voice' },
     { name: 'ResNet18', text: 'Finds faces and gives a comparison score', ready: live, tone: 'none' },
   ];
   return <div className="page">

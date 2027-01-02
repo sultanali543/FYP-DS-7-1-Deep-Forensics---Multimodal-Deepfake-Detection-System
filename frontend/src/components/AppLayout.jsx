@@ -1,4 +1,5 @@
 import Icon from './Icon.jsx';
+import { voiceModelName } from '../lib/channels.js';
 
 export const PAGES = [
   { id: 'overview', name: 'Dashboard', icon: 'grid' },
@@ -20,7 +21,7 @@ export default function AppLayout({ children, view, isDemo, health, historyCount
       <nav aria-label="Main navigation">{PAGES.map((page) => <button type="button" key={page.id} className={`nav-item nav-${page.id}`} disabled={busy} onClick={() => onNavigate(page.id)} aria-current={section === page.id ? 'page' : undefined}><Icon name={page.icon} size={20} />{page.name}{page.id === 'history' && <span>{historyCount}</span>}{activity[page.id] && <span className="nav-live">{activity[page.id]}</span>}</button>)}</nav>
       <div className="model-card"><strong><i className={ready ? 'on' : ''} />{status}</strong>
         <div className="tone-picture"><span>EfficientNet-B4</span><b>{model(health?.ffpp_ready)}</b></div>
-        <div className="tone-voice"><span>RawNet2</span><b>{model(health?.audio_ready)}</b></div>
+        <div className="tone-voice"><span>{voiceModelName(health?.audio_model_version)}</span><b>{model(health?.audio_ready)}</b></div>
         <div><span>ResNet18, comparison</span><b>{model(ready)}</b></div></div>
     </aside>
     <div className="main-shell">

@@ -56,8 +56,8 @@ def load_rawnet2(run, summary, threads=2):
     return {"network": network, "threshold": threshold, "threshold_source": source}
 
 
-def split_segments(samples):
-    """Cut 64,600-sample windows. Repeat short clips, as the training code did."""
+def split_segments(samples, repeat=True):
+    """Cut 64,600-sample windows. Repeat short clips, as the RawNet2 training code did."""
     segments = []
     for start in range(0, len(samples), SEGMENT):
         piece = samples[start:start + SEGMENT]
@@ -65,10 +65,23 @@ def split_segments(samples):
             continue
         if float(np.sqrt(np.mean(np.square(piece)))) < 0.0005:
             continue  # silence
-        if len(piece) < SEGMENT:
+        if repeat and len(piece) < SEGMENT:
             piece = np.tile(piece, SEGMENT // len(piece) + 1)[:SEGMENT]
         segments.append(piece.astype(np.float32, copy=False))
     return segments
+
+
+def voice_result(summary, model, scores, warning):
+    """Average the section scores and describe them in the format the app shows."""
+    score = float(np.mean(scores))
+    if not np.isfinite(score):
+        raise ValueError("Audio model produced an invalid score.")
+    score, threshold = min(max(score, 0.0), 1.0), model["threshold"]
+    return {"status": "complete", "score": score,
+            "verdict": "FAKE" if score >= threshold else "REAL",
+            "threshold": threshold, "threshold_source": model["threshold_source"],
+            "model_version": summary["model_version"], "segments": len(scores),
+            "segment_scores": [round(value, 6) for value in scores], "warning": warning}
 
 
 def predict_rawnet2(summary, model, samples, on_scores=None):
@@ -85,13 +98,5 @@ def predict_rawnet2(summary, model, samples, on_scores=None):
             scores.extend(output[:, 0].exp().tolist())
             if on_scores:
                 on_scores(scores, len(segments))
-    score = float(np.mean(scores))
-    if not np.isfinite(score):
-        raise ValueError("Audio model produced an invalid score.")
-    score, threshold = min(max(score, 0.0), 1.0), model["threshold"]
-    return {"status": "complete", "score": score,
-            "verdict": "FAKE" if score >= threshold else "REAL",
-            "threshold": threshold, "threshold_source": model["threshold_source"],
-            "model_version": summary["model_version"], "segments": len(segments),
-            "segment_scores": [round(value, 6) for value in scores],
-            "warning": "ASVspoof LA speech is not banking KYC audio; this signal is not a fraud probability."}
+    return voice_result(summary, model, scores,
+                        "ASVspoof LA speech is not banking KYC audio; this signal is not a fraud probability.")

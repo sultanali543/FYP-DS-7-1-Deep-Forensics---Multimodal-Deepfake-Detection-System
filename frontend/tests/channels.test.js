@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { average, channelsOf, framesOf, funnelOf, sourceKind, verdictOf } from '../src/lib/channels.js';
+import { average, channelsOf, framesOf, funnelOf, sourceKind, verdictOf, voiceModelName } from '../src/lib/channels.js';
 import { peaks } from '../src/lib/media.js';
 import { filterSessionRecords } from '../src/lib/dashboard.js';
 import { runBatch } from '../src/lib/batchQueue.js';
@@ -63,4 +63,10 @@ test('a voice that was left out is not shown as a missing score', () => {
   assert.equal(channelsOf(call).voice.skipped, true);
   assert.equal(channelsOf(live).voice.skipped, false);
   assert.equal(sourceKind(call), 'Call');
+});
+
+test('the voice model is named from its installed version', () => {
+  assert.equal(voiceModelName('antideepfake-w2v-large-82dc2194e966'), 'Wav2Vec2');
+  assert.equal(voiceModelName('rawnet2-asv19la-epoch96-11410d1cf934'), 'RawNet2');
+  assert.equal(voiceModelName(undefined), 'Voice model');
 });

@@ -20,7 +20,7 @@ from .fusion import combine
 from .jobs import Jobs, WarmRunner
 from .report import build_report
 
-AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1"}
+AUDIO_FEATURE_VERSIONS = {"logmel128-cepstra40-summary-v1", "raw-waveform-64600-v1", "raw-waveform-normalized-v1"}
 FFPP_VERSIONS = {"ffpp-efficientnet-b4", "ffpp-efficientnet-b4-faces"}
 LIMIT_MESSAGE = "This upload exceeds the 50 MB prototype limit."
 
@@ -66,8 +66,9 @@ def model_readiness(settings):
             if audio_summary.get("model_type") == "rawnet2":
                 if file_sha256(settings.audio_run / "model.py") != audio_summary["model_code_sha256"]:
                     raise ValueError("RawNet2 model code checksum mismatch")
+            if audio_summary.get("model_type"):  # the log-mel baseline keeps its threshold in the model file
                 if not 0 < float(json.loads((settings.audio_run / "threshold.json").read_text(encoding="utf-8"))["threshold"]) < 1:
-                    raise ValueError("RawNet2 threshold is invalid")
+                    raise ValueError("Audio threshold is invalid")
             audio = {"audio_ready": True, "audio_model_version": audio_summary["model_version"]}
         except (OSError, ValueError, KeyError):
             pass

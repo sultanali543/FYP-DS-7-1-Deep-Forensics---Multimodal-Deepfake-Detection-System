@@ -6,7 +6,7 @@ Deep Forensics checks a short video in two ways: one model looks at the picture 
 
 ## Features
 
-- **Video and audio analysis:** EfficientNet-B4 for the picture and RawNet2 for the voice.
+- **Video and audio analysis:** EfficientNet-B4 for the picture and Wav2Vec2 for the voice.
 - **One final result:** simple rules combine both scores. An unclear or missing score gives SUSPICIOUS, never REAL.
 - **Visual evidence:** Grad-CAM heatmaps show which areas pushed a frame's score toward fake.
 - **Audio evidence:** a spectrogram shows the sound that was analyzed.
@@ -22,8 +22,8 @@ Deep Forensics checks a short video in two ways: one model looks at the picture 
 ```mermaid
 flowchart TD
     A[MP4 video] --> B[FastAPI backend<br/>file checks and SHA-256]
-    B --> C[EfficientNet-B4<br/>8 full frames]
-    B --> D[RawNet2<br/>16 kHz audio]
+    B --> C[EfficientNet-B4<br/>up to 16 face crops]
+    B --> D[Wav2Vec2<br/>16 kHz audio]
     B --> E[ResNet18 baseline<br/>face crops]
     C --> F[Decision rules]
     D --> F
@@ -44,20 +44,22 @@ The video FAKE limit was [chosen on validation videos](ml/experiments/ffpp_b4_fa
 
 ## Model results
 
-EfficientNet-B4 was retrained on face crops on December 29, 2026. The RawNet2 results are the current ones and may change. Each model was tested on different data unless noted, so do not compare the video models with each other.
+EfficientNet-B4 was retrained on face crops on December 29, 2026. The app has used the Wav2Vec2 voice model since January 2, 2027. It is a [published model from NII](audio/experiments/antideepfake_wav2vec2_2027-01-02.md), not trained by this project. Each model was tested on different data unless noted, so do not compare the video models with each other.
 
 | Model | Role | Test data | Result |
 | --- | --- | --- | --- |
 | **EfficientNet-B4** | Main video model | 495 held-out FaceForensics++ videos, four forgery types | 95.1% balanced accuracy; missed 6.8% of fakes, flagged 3 of 99 real videos |
-| **RawNet2** | Main audio model | All 71,237 ASVspoof 2019 LA evaluation clips | 4.62% equal error rate |
-| **RawNet2** | Main audio model | Fixed set of 1,000 of those clips | 95.1% balanced accuracy; missed 34 of 500 fakes, flagged 15 of 500 real clips |
+| **Wav2Vec2** (AntiDeepfake, by NII) | Main audio model | All 31,779 In-the-Wild clips | 1.91% equal error rate |
+| RawNet2 | Earlier audio model, trained by us | The same In-the-Wild clips | 45.16% equal error rate |
+| RawNet2 | Earlier audio model, trained by us | All 71,237 ASVspoof 2019 LA evaluation clips | 4.62% equal error rate |
+| RawNet2 | Earlier audio model, trained by us | Fixed set of 1,000 of those clips | 95.1% balanced accuracy; missed 34 of 500 fakes, flagged 15 of 500 real clips |
 | ResNet18 | Video baseline, comparison only | 79 held-out DFDC sample videos | 84.3% balanced accuracy |
-| Log-mel classifier | Audio baseline, used only if RawNet2 is not active | Same 1,000 clips | 84.0% balanced accuracy; missed 152 of 500 fakes, flagged 8 of 500 real clips |
+| Log-mel classifier | Audio baseline, comparison only | Same 1,000 clips | 84.0% balanced accuracy; missed 152 of 500 fakes, flagged 8 of 500 real clips |
 
 ### Known limits
 
 - **EfficientNet-B4 still misses many unfamiliar fakes.** In a [282-video check on DFDC](ml/experiments/ffpp_b4_faces_2026-12-29.md), a dataset it was not trained on, it caught 116 of 227 fakes. On [714 DeepFakeDetection videos](ml/experiments/ffpp_b4_faces_2026-12-29.md#check-on-deepfakedetection), also new to it, it caught 288 of 375. On FaceForensics++ its weakest type is NeuralTextures.
-- **RawNet2 is not reliable on continuous speech yet.** It relies heavily on the quiet edges of ASVspoof clips. In a [small check](audio/experiments/rawnet2_call_conditions_2026-12-29.md) it flagged 1 of 42 real clips, but all 42 once those edges were removed. It cannot give FAKE on its own, and it needs retraining.
+- **Room echo can hide a fake voice.** In a [small check](audio/experiments/antideepfake_wav2vec2_2027-01-02.md) with simulated echo, Wav2Vec2 scored 12 of 20 fake clips as real. It has not been tested on Urdu speech or bank calls. A voice score cannot give FAKE on its own.
 - **Real videos can be flagged as fake,** especially compressed or unfamiliar recordings. On DeepFakeDetection the video model flagged 44 of 339 real videos, 41 of them in scenes where people walk.
 
 ## Project status
@@ -99,7 +101,7 @@ Use Chrome or Edge on a computer. Tell the other person that you will record a f
 
 In tests on the development laptop, the result came 10 to 17 seconds after an 8-second recording. The app cannot record calls on a phone.
 
-**A call check covers the video only.** EfficientNet-B4 decides, and the sound of the call is not recorded. The result and the PDF report say "voice not checked", because a fake voice would not be found. RawNet2 [flags real speech in calls](audio/experiments/rawnet2_call_conditions_2026-12-29.md), so checking the voice of a call needs a retrained model. Uploaded videos still use both models.
+**A call check covers the video only.** EfficientNet-B4 decides, and the sound of the call is not recorded. The result and the PDF report say "voice not checked", because a fake voice would not be found. RawNet2 [flagged real speech in calls](audio/experiments/rawnet2_call_conditions_2026-12-29.md), and Wav2Vec2 has not been tested on calls yet. Uploaded videos still use both models.
 
 Keep PowerShell open while you use the app. Press **Ctrl+C** to stop it.
 
@@ -130,8 +132,9 @@ Model weights and datasets are not on GitHub. Copy them from a team laptop or th
 | Model | Files | Copy into | Needed? |
 | --- | --- | --- | --- |
 | ResNet18 baseline | `model.pt`, `training_summary.json` | `data\runs\cpu_baseline\` | Yes, the app needs it to start an analysis |
-| EfficientNet-B4 | `best.pt` | `data\runs\ffpp_b4\` | For a REAL result |
-| RawNet2 | Whole folder, [listed here](audio/README.md#rawnet2-gpu-trained-optional-active-model) | `data\runs\audio_rawnet2\` | For a REAL result |
+| EfficientNet-B4 (face crops) | `best.pt` | `data\runs\ffpp_b4_faces\` | For a REAL result |
+| Wav2Vec2 | Whole folder, [listed here](audio/README.md#antideepfake-wav2vec2-active-voice-model) | `data\runs\audio_antideepfake\` | For a REAL result |
+| RawNet2 | Whole folder, [listed here](audio/README.md#rawnet2-gpu-trained-optional-active-model) | `data\runs\audio_rawnet2\` | Optional, earlier model |
 | Audio baseline | `model.joblib`, `training_summary.json` | `data\runs\audio_baseline\` | Optional |
 
 If EfficientNet-B4 downloads as `best.pt.zip`, rename it to `best.pt`. Do not extract it.
@@ -139,8 +142,8 @@ If EfficientNet-B4 downloads as `best.pt.zip`, rename it to `best.pt`. Do not ex
 **3. Register the two main models**
 
 ```powershell
-.\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4
-.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_rawnet2
+.\.venv\Scripts\python.exe -m ml.register_ffpp --run data\runs\ffpp_b4_faces
+.\.venv\Scripts\python.exe -m audio activate --run data/runs/audio_antideepfake
 ```
 
 Restart the app after you install or switch a model.
@@ -159,10 +162,10 @@ npm test
 
 ```powershell
 .\.venv\Scripts\python.exe -m ml predict --video "C:\path\to\video.mp4"
-.\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_rawnet2 --video "C:\path\to\video.mp4"
+.\.venv\Scripts\python.exe -m audio predict --run data\runs\audio_antideepfake --video "C:\path\to\video.mp4"
 ```
 
-The first command uses the ResNet18 baseline, the second uses RawNet2.
+The first command uses the ResNet18 baseline, the second uses Wav2Vec2.
 
 **Switch back to the audio baseline**
 

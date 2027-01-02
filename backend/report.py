@@ -158,7 +158,8 @@ def _model_rows(result):
 
     ffpp = models.get("ffpp") or {}
     scored = f"{ffpp.get('frames_scored', 'Unknown')} face crops" if ffpp.get("method") == "face_crop" else "8 full frames"
-    rows = [main("EfficientNet-B4", "visual", scored), main("RawNet2", "audio", "Audio track")]
+    voice = (final.get("audio") or {}).get("model") or "Voice model"
+    rows = [main("EfficientNet-B4", "visual", scored), main(voice[0].upper() + voice[1:], "audio", "Audio track")]
     baseline = models.get("baseline") or result.get("visual") or {}
     if baseline.get("status") == "complete":
         rows.append(("ResNet18 baseline", f"{result.get('usable_frames', 'Unknown')} face crops", _percent(baseline.get("score")),
@@ -246,12 +247,14 @@ def _build(result, generated):
         trained_on = "face crops from four FaceForensics++ forgery types"
     else:
         trained_on = "FaceForensics++ Deepfakes, one type of forgery"
+    voice_training = {"Wav2Vec2": " Wav2Vec2 is the AntiDeepfake voice model published by NII. Room echo can hide a fake voice.",
+                      "RawNet2": " RawNet2 was trained on ASVspoof 2019 LA speech."}.get((final.get("audio") or {}).get("model"), "")
     page.heading("Limits of this report", 105)
     for line in (
         "The models can miss fakes and can flag real videos. They have not been validated on bank KYC videos.",
         *(("This is a video call, so only the picture was checked. A fake voice would not be found.",
            f"EfficientNet-B4 was trained on {trained_on}. Its limits are provisional.") if voice_skipped else
-          (f"EfficientNet-B4 was trained on {trained_on}. RawNet2 was trained on ASVspoof 2019 LA speech.",
+          (f"EfficientNet-B4 was trained on {trained_on}.{voice_training}",
            "The limits used for the final result are provisional. The audio limits have not been calibrated.")),
         "The SHA-256 fingerprint shows whether a file is the same one that was analyzed. It does not show that the video is genuine.",
         "This report has no digital signature, so changes made to it later cannot be detected.",

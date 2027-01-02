@@ -9,6 +9,12 @@ export function verdictOf(record) {
   return { name: NAMES[label] || 'No final result', tone: TONES[label] || 'none' };
 }
 
+/** Name of the installed voice model, from its version. Unknown versions get a plain name. */
+export function voiceModelName(version) {
+  if (String(version || '').startsWith('antideepfake-w2v')) return 'Wav2Vec2';
+  return String(version || '').startsWith('rawnet2') ? 'RawNet2' : 'Voice model';
+}
+
 const usable = (value) => Number.isFinite(value) ? value : null;
 export const average = (scores) => scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
 

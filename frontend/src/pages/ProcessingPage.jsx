@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bars, Ring } from '../components/Charts.jsx';
 import { Button, Card, PageHeading } from '../components/UI.jsx';
 import { STAGES } from '../mocks/analyses.js';
-import { average } from '../lib/channels.js';
+import { average, voiceModelName } from '../lib/channels.js';
 import { formatSize } from '../lib/utils.js';
 
 const STEPS = [
@@ -33,7 +33,7 @@ export default function ProcessingPage({ active, progress, onLeave, isDemo, heal
     <div className="grid live">
       <Card className="live-video"><div className="stage">{url ? <video src={url} autoPlay muted loop playsInline /> : <p className="stage-empty">{isDemo ? 'This example has no video.' : 'No preview for this video.'}</p>}<span className="scan-line" /><p className="stage-label">{steps[step].label}</p></div></Card>
       <Channel title="Picture channel" model="EfficientNet-B4" tone="picture" state={live?.picture} places={8} waiting={!isDemo && !health?.ffpp_ready ? 'Not installed' : waitingFor('picture')} />
-      <Channel title="Voice channel" model="RawNet2" tone="voice" state={live?.voice} places={4} waiting={!isDemo && !health?.audio_ready ? 'Not installed' : waitingFor('voice')} />
+      <Channel title="Voice channel" model={voiceModelName(health?.audio_model_version)} tone="voice" state={live?.voice} places={4} waiting={!isDemo && !health?.audio_ready ? 'Not installed' : waitingFor('voice')} />
     </div>
     <p className="hint">{isDemo ? 'These steps are simulated. The sample result you chose decides the score.' : 'You can open other pages while this runs. If you stop watching, the server still finishes the check and saves it in Video sessions.'}</p>
   </div>;

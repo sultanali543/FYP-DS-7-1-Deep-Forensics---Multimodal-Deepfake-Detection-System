@@ -9,7 +9,7 @@ import pytest
 
 from backend.app import create_app, model_readiness
 from backend.config import Settings
-from backend.jobs import Jobs, run_prediction
+from backend.jobs import Jobs, run_prediction, worker_arguments
 
 MP4_HEADER = b"\x00\x00\x00\x18ftypisom" + b"fixture"
 
@@ -277,3 +277,16 @@ def test_history_never_stores_face_or_speech_images(tmp_path):
     saved, = history.all()
     assert saved["evidence"] == [] and saved["audio"] == {"status": "complete", "score": 0.4}
     assert result["audio"]["spectrogram_url"] == "data:speech"
+
+
+def test_only_video_calls_skip_the_voice(settings):
+    checked = []
+    def runner(video, directory, used):
+        checked.append(("--skip-voice" in worker_arguments(video, directory / "out.json", used)))
+        return prediction()
+    with TestClient(create_app(settings, runner=runner, readiness=ready)) as client:
+        for data, kind in (({"kind": "call"}, "call"), ({"kind": "upload"}, "upload"), (None, "upload")):
+            response = client.post("/api/analyses", files={"file": ("x.mp4", MP4_HEADER)}, data=data)
+            assert terminal(client, response.json()["id"])["source"]["kind"] == kind
+        assert checked == [True, False, False]
+        assert client.post("/api/analyses", files={"file": ("x.mp4", MP4_HEADER)}, data={"kind": "other"}).status_code == 422

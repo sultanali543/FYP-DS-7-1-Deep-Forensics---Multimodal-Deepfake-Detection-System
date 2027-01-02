@@ -45,7 +45,7 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
       try { await request(`${api}/api/warmup`, { method: 'POST' }); return true; }
       catch { return false; }
     },
-    async createAnalysis(file, { scenario = 'fake', source, batchId, signal } = {}) {
+    async createAnalysis(file, { scenario = 'fake', source, batchId, kind, signal } = {}) {
       signal?.throwIfAborted();
       if (useMocks) {
         if (!SCENARIOS.some((item) => item.id === scenario)) throw new Error('Choose a valid demonstration scenario.');
@@ -57,6 +57,7 @@ export function createAnalysisService({ useMocks = true, baseUrl = 'http://127.0
       const body = new FormData();
       body.append('file', file);
       if (batchId) body.append('batch_id', batchId);
+      if (kind === 'call') body.append('kind', kind);
       const response = await request(`${api}/api/analyses`, { method: 'POST', body, signal });
       const result = await response.json();
       if (typeof result.id !== 'string' || !result.id) throw new Error('The server did not return an analysis ID.');

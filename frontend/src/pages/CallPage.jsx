@@ -27,7 +27,6 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
   const streamRef = useRef(null);
   const kept = useRef([]); // clips of this call; they are dropped when sharing stops
   const [support] = useState(() => isDemo ? null : callSupport());
-  const sound = Boolean(stream?.getAudioTracks().length);
   const working = phase === 'recording' || phase === 'checking';
   const ready = Boolean(stream) && health?.ready === true && !working;
   const latest = checks[0];
@@ -84,7 +83,7 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
     try {
       await setCaptureRate(stream, true);
       let clip;
-      try { clip = await recordClip({ video: video.current, box, audioTracks: stream.getAudioTracks(), seconds, ticker: ticker.current, onSecond: setSecondsLeft, signal: abort.signal }); }
+      try { clip = await recordClip({ video: video.current, box, seconds, ticker: ticker.current, onSecond: setSecondsLeft, signal: abort.signal }); }
       finally { setCaptureRate(stream, false); }
       const started = performance.now();
       setElapsed(0); setLive(null); setPhase('checking');
@@ -92,7 +91,7 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
       let record = null;
       let problem = null;
       await runBatch([{ id: clip.name, file: clip }], {
-        service: analysisService, signal: abort.signal, concurrency: 1, pollDelay: 700, sleep: ticker.current.sleep,
+        service: analysisService, signal: abort.signal, kind: 'call', concurrency: 1, pollDelay: 700, sleep: ticker.current.sleep,
         onUpdate: (_, change) => { if (change.status === 'failed' && !change.result) problem = change.error; if (change.progress) setLive(change.progress); },
         onResult: (value) => { record = value; },
       });
@@ -116,7 +115,7 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
     return { x: (event.clientX - area.left) / area.width, y: (event.clientY - area.top) / area.height };
   };
 
-  const panel = <CallPanel {...{ phase, secondsLeft, seconds, elapsed, error, ready, sound, downloading, live }} result={latest} onCheck={check} onCancel={cancel}
+  const panel = <CallPanel {...{ phase, secondsLeft, seconds, elapsed, error, ready, downloading, live }} result={latest} onCheck={check} onCancel={cancel}
     onOpen={() => { window.focus(); onOpen(latest); }} onReport={() => onReport(latest.id)} />;
 
   return <div className="page call-page">
@@ -126,7 +125,7 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
         {!health?.ready && <Notice tone="amber">{health?.reason || 'Connecting to the local models'}</Notice>}
         <div className={stream ? 'grid two call-grid' : ''}>
           <Card>
-            {!stream && <div className="drop drop-tall"><Icon name="call" size={30} /><h2>Choose the call window</h2><p>Pick the browser tab with the call, or the whole screen for WhatsApp or Zoom. Turn on the sound option in the same window.</p><Button onClick={share} disabled={!health?.ready}>Choose call window</Button>{error && <p className="field-error" role="alert">{error}</p>}</div>}
+            {!stream && <div className="drop drop-tall"><Icon name="call" size={30} /><h2>Choose the call window</h2><p>Pick the browser tab with the call, or the whole screen for WhatsApp or Zoom.</p><Button onClick={share} disabled={!health?.ready}>Choose call window</Button>{error && <p className="field-error" role="alert">{error}</p>}</div>}
             {/* The picture stays mounted because it is also the recording source. */}
             <div className="call-preview" hidden={!stream}
               onPointerDown={(event) => { if (working) return; event.currentTarget.setPointerCapture(event.pointerId); dragStart.current = { point: pointAt(event), before: box }; }}
@@ -136,7 +135,7 @@ export default function CallPage({ isDemo, health, downloading, onRecord, onForg
               {box && <span className="call-box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }} />}
             </div>
             {stream && <><div className="player-controls"><fieldset className="segments" disabled={working}><legend className="visually-hidden">Recording length</legend>{CLIP_SECONDS.map((value) => <button type="button" key={value} aria-pressed={seconds === value} onClick={() => setSeconds(value)}>{value} seconds</button>)}</fieldset>{box && <Button variant="secondary" onClick={() => setBox(null)} disabled={working}>Use the whole picture</Button>}<span className="hint">Drag a box around the other person. Leave your own video outside it.</span></div>
-              {!sound && <Notice tone="amber">No call sound is shared, so the voice cannot be checked and the call cannot be marked Real. Stop sharing, then choose again with the sound option on.</Notice>}</>}
+              <Notice>Video check only. The sound of the call is not recorded, so a fake voice would not be found.</Notice></>}
           </Card>
           {stream && <div className="stack"><Card className="call-side">{floating ? <div className="call-panel"><Icon name="external" size={28} /><strong>The button is floating</strong><p>Go back to your call. The button and the result stay on top.</p></div> : panel}</Card>
             {'documentPictureInPicture' in window && <Card title="Keep it on top of the call"><p className="hint">A small window with this button stays above your call.</p><Button variant={floating ? 'secondary' : 'primary'} onClick={floating ? closeFloating : openFloating}>{floating ? 'Close floating button' : 'Open floating button'}</Button></Card>}</div>}

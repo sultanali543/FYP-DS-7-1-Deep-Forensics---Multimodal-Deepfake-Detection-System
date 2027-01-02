@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 
 from .config import MAX_VIDEO_FRAMES, MAX_VIDEO_PIXELS, MAX_VIDEO_SECONDS
-from .fusion import combine
+from .fusion import NOT_CHECKED, combine
 from .progress import ProgressWriter
 
 
@@ -65,6 +65,7 @@ def main(arguments=None):
     parser.add_argument("--audio-run", type=Path, required=True)
     parser.add_argument("--ffpp-run", type=Path, required=True)
     parser.add_argument("--assets", type=Path, required=True)
+    parser.add_argument("--skip-voice", action="store_true", help="Decide from the picture only, for video calls")
     args = parser.parse_args(arguments)
     progress = ProgressWriter(args.output.parent)
     progress.step("opening")
@@ -96,7 +97,9 @@ def main(arguments=None):
         result["visual_models"] = {"baseline": baseline or {"status": result["status"], "score": None},
                                   "ffpp": ffpp_result}
         from audio.active import checkpoint_path
-        if checkpoint_path(args.audio_run).is_file():
+        if args.skip_voice:
+            result["audio"] = {"status": NOT_CHECKED, "score": None, "reason": "The voice is not checked in video calls."}
+        elif checkpoint_path(args.audio_run).is_file():
             progress.step("voice")
             try:
                 from audio.predict import predict_video_audio

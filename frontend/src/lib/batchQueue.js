@@ -10,19 +10,19 @@ function wait(ms, signal) {
   });
 }
 
-export async function runBatch(items, { service, scenario, batchId, onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000, sleep = wait }) {
+export async function runBatch(items, { service, scenario, batchId, kind = 'upload', onUpdate, onResult, signal, concurrency = 2, pollDelay = 1500, retryDelay = 2000, sleep = wait }) {
   let next = 0;
   const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
     while (next < items.length && !signal?.aborted) {
       const item = items[next++];
-      const source = { kind: 'upload', name: item.file.name, size: item.file.size, duration: null };
+      const source = { kind, name: item.file.name, size: item.file.size, duration: null };
       let jobId;
       try {
         onUpdate(item.id, { status: 'uploading', error: null });
         let created;
         const queueDeadline = Date.now() + 180000;
         while (!created) {
-          try { created = await service.createAnalysis(item.file, { scenario, source, batchId, signal }); break; }
+          try { created = await service.createAnalysis(item.file, { scenario, source, batchId, kind, signal }); break; }
           catch (error) {
             if (error.status !== 429 || Date.now() >= queueDeadline) throw error;
             onUpdate(item.id, { status: 'waiting', error: 'Backend queue full; waiting for a free slot.' });

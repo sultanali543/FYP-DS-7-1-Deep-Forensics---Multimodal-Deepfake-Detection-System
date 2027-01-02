@@ -14,6 +14,7 @@ function reasonOf(result) {
 }
 
 function Limit({ name, tone, channel }) {
+  if (channel.skipped) return <><dt className={`tone-${tone}`}>{name}</dt><dd>Not checked in video calls. A fake voice would not be found.</dd></>;
   return <><dt className={`tone-${tone}`}>{name}</dt><dd>{channel.fakeFrom ? `Real below ${scorePercent(channel.realBelow)}, strong fake signal from ${scorePercent(channel.fakeFrom)}. This video: ${bandText[channel.band]}.` : 'No score from the main model.'}</dd></>;
 }
 
@@ -34,11 +35,11 @@ export default function ResultsPage({ result, file, newLabel, onNew, onRetry, on
     <div className="grid two result-grid">
       <ReviewPlayer key={result.id} result={result} file={file} />
       <div className="stack">
-        <Card className="final"><p className="hint">{demo ? 'Sample result' : 'Final result'}</p><b className={`verdict verdict-large tone-${verdict.tone}`}>{verdict.name}</b><p>{reasonOf(result)}</p>
-          {complete ? <div className="ring-pair"><Ring value={picture.score} tone="picture" label="Picture" size={132} /><Ring value={voice.score} tone="voice" label="Voice" size={132} /></div> : <Button onClick={onRetry}>Try again</Button>}
+        <Card className="final"><p className="hint">{demo ? 'Sample result' : 'Final result'}</p><b className={`verdict verdict-large tone-${verdict.tone}`}>{verdict.name}</b>{voice.skipped && <p><strong>Video check only, voice not checked</strong></p>}<p>{reasonOf(result)}</p>
+          {complete ? <div className="ring-pair"><Ring value={picture.score} tone="picture" label="Picture" size={132} />{!voice.skipped && <Ring value={voice.score} tone="voice" label="Voice" size={132} />}</div> : <Button onClick={onRetry}>Try again</Button>}
           {!complete && ffpp?.status === 'complete' && <p className="hint">EfficientNet-B4 gave {scorePercent(ffpp.score)}, but no clear face was found, so it is not used.</p>}
           {!complete && audio.status === 'complete' && <p className="hint">The voice model gave {scorePercent(audio.score)}. Without picture evidence there is no final result.</p>}</Card>
-        {!demo && complete && <Card title="Limits used"><dl><Limit name="Picture" tone="picture" channel={picture} />{ffpp && ffpp.status !== 'complete' && <><dt>Why</dt><dd>{ffpp.reason}</dd></>}<Limit name="Voice" tone="voice" channel={voice} />{audio.status !== 'complete' && audio.reason && <><dt>Why</dt><dd>{audio.reason}</dd></>}{audio.status === 'complete' && voice.band === 'unavailable' && <><dt>Why</dt><dd>Another voice model gave {scorePercent(audio.score)}. It is not used in the final result.</dd></>}<dt>ResNet18</dt><dd>{scorePercent(baseline?.score)}, for comparison only</dd></dl><p className="hint">These limits are provisional and can be wrong. The voice alone cannot give Fake.</p></Card>}
+        {!demo && complete && <Card title="Limits used"><dl><Limit name="Picture" tone="picture" channel={picture} />{ffpp && ffpp.status !== 'complete' && <><dt>Why</dt><dd>{ffpp.reason}</dd></>}<Limit name="Voice" tone="voice" channel={voice} />{!voice.skipped && audio.status !== 'complete' && audio.reason && <><dt>Why</dt><dd>{audio.reason}</dd></>}{audio.status === 'complete' && voice.band === 'unavailable' && <><dt>Why</dt><dd>Another voice model gave {scorePercent(audio.score)}. It is not used in the final result.</dd></>}<dt>ResNet18</dt><dd>{scorePercent(baseline?.score)}, for comparison only</dd></dl><p className="hint">These limits are provisional and can be wrong.{!voice.skipped && ' The voice alone cannot give Fake.'}</p></Card>}
         <Card title="Check record"><dl>
           <dt>Session</dt><dd className="mono">{result.id}</dd>
           <dt>SHA-256</dt><dd>{result.sha256 ? <><span className="mono">{result.sha256}</span> <button type="button" className="text-button" onClick={() => navigator.clipboard?.writeText(result.sha256).then(() => setCopied(true)).catch(() => {})}>{copied ? 'Copied' : 'Copy'}</button></> : 'Not generated'}</dd>

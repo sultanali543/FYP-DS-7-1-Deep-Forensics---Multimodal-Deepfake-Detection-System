@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Duo } from './Charts.jsx';
 import { Button, Tag } from './UI.jsx';
 import { filterSessionRecords } from '../lib/dashboard.js';
-import { sourceKind, verdictOf } from '../lib/channels.js';
+import { channelsOf, sourceKind, verdictOf } from '../lib/channels.js';
 import { formatDate, formatDuration, formatSize } from '../lib/utils.js';
 
 const PAGE_SIZE = 10;
@@ -11,7 +11,7 @@ const FILTERS = [['all', 'All'], ['fake', 'Fake'], ['suspicious', 'Suspicious'],
 export function SessionRows({ records, onOpen }) {
   return <div className="table-scroll"><table><thead><tr><th scope="col">Video</th><th scope="col">Result</th><th scope="col"><span className="tone-picture">Picture</span> and <span className="tone-voice">voice</span></th><th scope="col" className="wide-only">From</th><th scope="col" className="wide-only">Checked</th></tr></thead><tbody>{records.map((record) => {
     const verdict = verdictOf(record);
-    return <tr key={record.id}><td><button type="button" className="row-link" onClick={() => onOpen(record)}>{record.source.name}</button><small>{formatSize(record.source.size)}{Number.isFinite(record.source.duration) && `, ${formatDuration(record.source.duration)}`}</small></td><td><Tag tone={verdict.tone}>{verdict.name}</Tag></td><td><Duo record={record} /></td><td className="wide-only">{record.mode === 'demo' ? 'Demo' : sourceKind(record)}{record.batch_id && <small>{record.batch_id.slice(-6)}</small>}</td><td className="wide-only">{formatDate(record.created_at)}</td></tr>;
+    return <tr key={record.id}><td><button type="button" className="row-link" onClick={() => onOpen(record)}>{record.source.name}</button><small>{formatSize(record.source.size)}{Number.isFinite(record.source.duration) && `, ${formatDuration(record.source.duration)}`}</small></td><td><Tag tone={verdict.tone}>{verdict.name}</Tag>{channelsOf(record).voice.skipped && <small>Video check only</small>}</td><td><Duo record={record} /></td><td className="wide-only">{record.mode === 'demo' ? 'Demo' : sourceKind(record)}{record.batch_id && <small>{record.batch_id.slice(-6)}</small>}</td><td className="wide-only">{formatDate(record.created_at)}</td></tr>;
   })}</tbody></table></div>;
 }
 

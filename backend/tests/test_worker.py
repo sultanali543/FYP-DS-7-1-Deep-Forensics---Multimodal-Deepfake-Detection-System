@@ -89,3 +89,17 @@ def test_heatmaps_reach_the_result_only_with_enough_face_evidence(tmp_path, monk
     result = json.loads(output.read_text())
     assert len(result["evidence"]) == shown
     assert "evidence" not in result["visual_models"]["ffpp"]
+
+
+def test_skipped_voice_never_runs_the_audio_model(tmp_path, monkeypatch):
+    from audio import predict as audio_predict
+    from ml import predict as visual_predict
+    (tmp_path / "model.joblib").write_bytes(b"checkpoint-present")
+    monkeypatch.setattr(worker, "inspect_video", lambda _: {"duration": 2, "width": 320, "height": 240})
+    monkeypatch.setattr(visual_predict, "predict_video", lambda *_args, **_kwargs: {"status": "complete", "scope": "visual_only"})
+    monkeypatch.setattr(audio_predict, "predict_video_audio", lambda *_: pytest.fail("the voice must not be checked"))
+    output = tmp_path / "result.json"
+    worker.main(["--video", "clip.mp4", "--output", str(output), "--run", str(tmp_path), "--assets", str(tmp_path),
+                 "--audio-run", str(tmp_path), "--ffpp-run", str(tmp_path / "ffpp"), "--skip-voice"])
+    result = json.loads(output.read_text())
+    assert result["audio"]["status"] == "not_checked" and result["scope"] == "visual_only"

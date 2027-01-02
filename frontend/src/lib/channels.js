@@ -25,6 +25,7 @@ export function channelsOf(record) {
     },
     voice: {
       score: usable(final.audio?.score),
+      skipped: final.audio?.band === 'not_checked',
       band: final.audio?.band, realBelow: final.audio?.real_below, fakeFrom: final.audio?.fake_from,
       sections: Array.isArray(record.audio?.segment_scores) ? record.audio.segment_scores : [],
     },
@@ -59,6 +60,6 @@ export function funnelOf(records) {
 }
 
 export function sourceKind(record) {
-  if (/^call-\d{4}-\d\d-\d\d-\d{6}\.mp4$/.test(record.source?.name || '')) return 'Call';
+  if (record.source?.kind === 'call' || /^call-\d{4}-\d\d-\d\d-\d{6}\.mp4$/.test(record.source?.name || '')) return 'Call';
   return record.batch_id ? 'Batch' : 'Single';
 }

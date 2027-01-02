@@ -31,6 +31,7 @@ class Settings:
     max_active: int = 3
     max_history: int = 100
     timeout_seconds: float = 300
+    check_voice: bool = True  # False for video calls; see backend/fusion.py
     origins: tuple[str, ...] = (
         "http://127.0.0.1:8000", "http://localhost:8000",
         "http://127.0.0.1:5173", "http://localhost:5173",

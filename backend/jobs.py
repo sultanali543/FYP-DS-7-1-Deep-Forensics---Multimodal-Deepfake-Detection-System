@@ -1,6 +1,7 @@
 """A small in-memory queue, with one CPU prediction running at a time."""
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime, timezone
 import json
 import logging
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 def worker_arguments(video, output, settings):
     return ["--video", str(video), "--output", str(output), "--run", str(settings.run),
             "--assets", str(settings.assets), "--audio-run", str(settings.audio_run),
-            "--ffpp-run", str(settings.ffpp_run)]
+            "--ffpp-run", str(settings.ffpp_run), *([] if settings.check_voice else ["--skip-voice"])]
 
 
 def read_prediction(output):
@@ -159,8 +160,10 @@ class Jobs:
         with self.lock:
             self.records[identifier].update(status="running", stage="analyzing")
             self.running[identifier] = directory
+            is_call = self.records[identifier]["source"]["kind"] == "call"
+        settings = replace(self.settings, check_voice=False) if is_call else self.settings
         try:
-            prediction = self.runner(directory / "video.mp4", directory, self.settings)
+            prediction = self.runner(directory / "video.mp4", directory, settings)
         except subprocess.TimeoutExpired:
             prediction = {"status": "failed", "error": "Analysis exceeded the 5-minute CPU limit. Try a shorter clip at 1080p."}
         except Exception:

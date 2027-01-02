@@ -41,7 +41,7 @@ export function Bars({ scores, total, tone }) {
 
 export function Duo({ record }) {
   const { picture, voice } = channelsOf(record);
-  return <div className="duo">{[['Picture', picture.score, 'picture'], ['Voice', voice.score, 'voice']].map(([name, score, tone]) => <div key={name} className={`tone-${tone}`} title={`${name}: ${score == null ? 'no score' : scorePercent(score)}`}><i><span style={{ width: `${(score || 0) * 100}%` }} /></i><b><span className="visually-hidden">{name} </span>{score == null ? '-' : scorePercent(score)}</b></div>)}</div>;
+  return <div className="duo">{[['Picture', picture.score, 'picture'], ['Voice', voice.score, 'voice']].map(([name, score, tone]) => <div key={name} className={`tone-${tone}`} title={`${name}: ${name === 'Voice' && voice.skipped ? 'not checked' : score == null ? 'no score' : scorePercent(score)}`}><i><span style={{ width: `${(score || 0) * 100}%` }} /></i><b><span className="visually-hidden">{name} </span>{score == null ? '-' : scorePercent(score)}</b></div>)}</div>;
 }
 
 function smoothPath(points) {

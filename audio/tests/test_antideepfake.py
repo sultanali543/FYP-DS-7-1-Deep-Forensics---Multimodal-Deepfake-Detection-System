@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from audio import antideepfake, predict
 from audio.rawnet2 import SEGMENT
 
+FOLDER = Path(antideepfake.__file__).parent
 SUMMARY = {"model_type": "antideepfake-wav2vec2", "model_version": "antideepfake-w2v-test", "checkpoint_file": "m.ckpt"}
 MODEL = {"network": None, "threshold": 0.5, "threshold_source": "test"}
 
@@ -38,10 +40,25 @@ def test_changed_checkpoint_is_rejected(tmp_path):
         antideepfake.load_antideepfake(tmp_path, {**SUMMARY, "checkpoint_sha256": "other"})
 
 
-@pytest.mark.parametrize("name", ["antideepfake_itw_test.ipynb", "antideepfake_itw_test_colab.ipynb"])
-def test_notebooks_contain_the_current_code(name):
-    from pathlib import Path
-    folder = Path(antideepfake.__file__).parent
-    cells = ["".join(cell["source"]) for cell in json.loads((folder / "notebooks" / name).read_text(encoding="utf-8"))["cells"]]
-    for path in (folder / "wav2vec.py", folder / "notebooks/antideepfake_itw_test.py"):
+@pytest.mark.parametrize("name,script", [
+    ("antideepfake_itw_test.ipynb", "antideepfake_itw_test.py"),
+    ("antideepfake_itw_test_colab.ipynb", "antideepfake_itw_test.py"),
+    ("antideepfake_urdu_test_colab.ipynb", "antideepfake_urdu_test.py")])
+def test_notebooks_contain_the_current_code(name, script):
+    cells = ["".join(cell["source"]) for cell in json.loads((FOLDER / "notebooks" / name).read_text(encoding="utf-8"))["cells"]]
+    for path in (FOLDER / "wav2vec.py", FOLDER / "notebooks" / script):
         assert f"%%writefile {path.name}\n{path.read_text(encoding='utf-8')}" in cells
+
+
+def test_urdu_final_speakers_never_enter_the_development_part(monkeypatch):
+    monkeypatch.syspath_prepend(str(FOLDER))
+    monkeypatch.syspath_prepend(str(FOLDER / "notebooks"))
+    import antideepfake_urdu_test as urdu
+    assert urdu.TEST_SPEAKERS == ["Speaker_01", "Speaker_02", "Speaker_04", "Speaker_11", "Speaker_15"]
+    files = [f"{kind}/{speaker}/{number}.wav" for kind in ("Spoofed_TTS", "Spoofed_Tacotron")
+             for speaker in urdu.SPEAKERS for number in range(60)]
+    development, test = urdu.choose(files, "development"), urdu.choose(files, "test")
+    assert {name.split("/")[1] for name in test} == set(urdu.TEST_SPEAKERS)
+    assert not {name.split("/")[1] for name in development} & set(urdu.TEST_SPEAKERS)
+    assert (len(development), len(test)) == (12 * 2 * 50, 5 * 2 * 50)
+    assert development == urdu.choose(files[::-1], "development")
